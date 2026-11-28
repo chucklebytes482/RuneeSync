@@ -357,6 +357,13 @@ private fun BrowserScreen(
                             Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary)
                             Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
+                        if (location.source is Source.Github) {
+                            IconButton(onClick = {
+                                copyGithubUrl(context, GithubLinks.url(location.source.repo, entry.ref, entry.isFolder))
+                            }, modifier = Modifier.testTag("copy_url_${entry.ref}")) {
+                                Icon(Icons.Default.ContentCopy, "Salin URL ${entry.name}")
+                            }
+                        }
                         if (!isGithub) {
                             if (entry.downloadable) IconButton(onClick = { onDownload(entry) }, enabled = !state.busy) {
                                 Icon(Icons.Default.Download, "Unduh ${entry.name}")

@@ -5,6 +5,7 @@ Aplikasi Android untuk menjelajahi dan mengelola berkas di Google Drive dan repo
 ## Keputusan
 
 - Pilih banyak dengan tekan lama hanya di GitHub. Google Drive tidak berubah.
+- Salin URL hanya di GitHub: tombol per item dan tombol untuk folder yang sedang dibuka. URL memakai cabang default: `tree/` untuk folder, `blob/` untuk berkas.
 - Unduh GitHub masuk satu folder datar `/storage/emulated/0/github/` tanpa owner dan repo. Nama diberi awalan repo: `<repo>_<nama>`, folder menjadi `<repo>_<nama>.zip`. Contoh: `repo-x_docs.zip`.
 - Item GitHub yang isinya sama dengan yang sudah ada di perangkat dilewati tanpa unduh ulang. Pengecekan lewat SHA: blob GitHub untuk berkas, dan komentar zip (SHA tree) untuk folder. Item yang beda menimpa berkas lokal.
 - Aturan lewati hanya berlaku untuk GitHub. Unduh folder Drive tetap berupa direktori di `/storage/emulated/0/google drive/<email>/`.
