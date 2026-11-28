@@ -12,7 +12,7 @@ class UploadTreeTest {
     @Test fun `single and bulk files become leaves`() = runBlocking {
         val files = listOf(file("notes.txt"), file("image.png"))
         for (selection in listOf(files.take(1), files)) {
-            val result = scanUploadTrees(selection) { error("Files are not traversed") }
+            val result = scanUploadTrees(selection, children = { error("Files are not traversed") })
             assertEquals(selection.map { GitUploadFile(it.name, it.content) }, result.items.gitUploadFiles())
         }
     }
@@ -38,25 +38,25 @@ class UploadTreeTest {
 
     @Test fun `hidden selections and invalid child path components are rejected`() {
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { scanUploadTrees(listOf(folder(".github"))) { error("Hidden folder was opened") } }
+            runBlocking { scanUploadTrees(listOf(folder(".github")), children = { error("Hidden folder was opened") }) }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { scanUploadTrees(listOf(folder("visible"))) { listOf(file("dir/escape")) } }
+            runBlocking { scanUploadTrees(listOf(folder("visible")), children = { listOf(file("dir/escape")) }) }
         }
     }
 
     @Test fun `duplicate names within the same folder are rejected`() {
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { scanUploadTrees(listOf(folder("parent"))) { listOf(file("same"), folder("same", "dir")) } }
+            runBlocking { scanUploadTrees(listOf(folder("parent")), children = { listOf(file("same"), folder("same", "dir")) }) }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { scanUploadTrees(listOf(folder("same", "a"), folder("same", "b"))) { emptyList() } }
+            runBlocking { scanUploadTrees(listOf(folder("same", "a"), folder("same", "b")), children = { emptyList() }) }
         }
     }
 
     @Test fun `cyclic document providers are rejected`() {
         assertThrows(IllegalStateException::class.java) {
-            runBlocking { scanUploadTrees(listOf(folder("parent", "same-id"))) { listOf(folder("loop", "same-id")) } }
+            runBlocking { scanUploadTrees(listOf(folder("parent", "same-id")), children = { listOf(folder("loop", "same-id")) }) }
         }
     }
 }
