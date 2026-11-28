@@ -3,8 +3,10 @@ package com.example.github
 import android.util.Base64
 import android.util.Base64OutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -32,6 +34,9 @@ class GithubApiClient(
         private const val MAX_REPO_PAGES = 20
         const val MAX_GITHUB_FILE_BYTES = 45L * 1024L * 1024L // Safe limit below 50 MB warning / 100 MB hard cap
         const val MAX_EDITABLE_TEXT_BYTES = 1024L * 1024L // Editor Markdown hanya untuk berkas teks kecil
+        private const val MAX_RATE_LIMIT_RETRIES = 8
+        private const val RATE_LIMIT_BASE_WAIT_MS = 60_000L // GitHub: tunggu minimal 60 detik untuk secondary limit
+        private const val RATE_LIMIT_MAX_WAIT_MS = 15L * 60_000L
     }
 
     suspend fun getAuthenticatedUser(pat: String): GithubUserInfo =
@@ -281,17 +286,49 @@ class GithubApiClient(
             .addHeader("User-Agent", "Lotura-Android")
     }
 
-    private fun executeString(request: Request, allowEmptyRepo: Boolean = false): String {
-        httpClient.newCall(request).execute().use { response ->
-            val bodyStr = response.body?.string().orEmpty()
-            if (allowEmptyRepo && response.code == 409) throw GithubEmptyRepositoryException()
-            if (response.code == 401 || response.code == 403) {
-                throw IllegalStateException("Token GitHub ditolak atau izin repo kurang (${response.code}).")
+    /**
+     * Menjalankan [request] dan mengembalikan isi respons. Bila GitHub membatasi laju (403/429 dengan
+     * rate limit), menunggu lalu mencoba lagi dengan request yang sama. Permintaan tidak diperbanyak:
+     * hanya percobaan ulang untuk permintaan yang ditolak.
+     */
+    private suspend fun executeString(request: Request, allowEmptyRepo: Boolean = false): String {
+        var attempt = 0
+        while (true) {
+            val (code, headers, bodyStr) = httpClient.newCall(request).execute().use { response ->
+                Triple(response.code, response.headers, response.body?.string().orEmpty())
             }
-            if (!response.isSuccessful) {
-                throw IllegalStateException("GitHub API (${response.code}): ${bodyStr.take(240)}")
+            if (allowEmptyRepo && code == 409) throw GithubEmptyRepositoryException()
+            if (isRateLimited(code, headers, bodyStr) && attempt < MAX_RATE_LIMIT_RETRIES) {
+                delay(rateLimitWaitMillis(headers, attempt))
+                attempt++
+                continue
+            }
+            if (code == 401 || code == 403) {
+                throw IllegalStateException("Token GitHub ditolak atau izin repo kurang ($code).")
+            }
+            if (code !in 200..299) {
+                throw IllegalStateException("GitHub API ($code): ${bodyStr.take(240)}")
             }
             return bodyStr
         }
+    }
+
+    private fun isRateLimited(code: Int, headers: Headers, body: String): Boolean {
+        if (code != 403 && code != 429) return false
+        return headers["Retry-After"] != null ||
+            headers["x-ratelimit-remaining"] == "0" ||
+            body.contains("rate limit", ignoreCase = true)
+    }
+
+    /** Retry-After lebih dulu; bila tidak ada, tunggu sampai x-ratelimit-reset; bila tidak ada juga, backoff eksponensial. */
+    private fun rateLimitWaitMillis(headers: Headers, attempt: Int): Long {
+        val retryAfter = headers["Retry-After"]?.trim()?.toLongOrNull()
+        val reset = headers["x-ratelimit-reset"]?.trim()?.toLongOrNull()
+        val wait = when {
+            retryAfter != null -> retryAfter * 1000L
+            headers["x-ratelimit-remaining"] == "0" && reset != null -> reset * 1000L - System.currentTimeMillis() + 1000L
+            else -> RATE_LIMIT_BASE_WAIT_MS shl attempt
+        }
+        return wait.coerceIn(RATE_LIMIT_BASE_WAIT_MS, RATE_LIMIT_MAX_WAIT_MS)
     }
 }
