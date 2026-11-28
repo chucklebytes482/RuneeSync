@@ -508,7 +508,7 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
     }
 
     /**
-     * Unduh seluruh isi cabang bawaan [repo] ke /storage/emulated/0/github/<owner>-<repo>.zip.
+     * Unduh seluruh isi cabang bawaan [repo] ke /storage/emulated/0/github/<owner>_<repo>.zip.
      * Isi zip langsung di root, tanpa folder pembungkus dari GitHub. Unduhan berikutnya menimpa zip yang sama.
      */
     suspend fun downloadRepoZip(repo: GithubRepoEntity): String = withContext(Dispatchers.IO) {
@@ -516,7 +516,7 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
             ?: error("PAT tidak tersedia. Sambungkan ulang akun GitHub.")
         val dest = File(Environment.getExternalStorageDirectory(), "github")
         check(dest.isDirectory || dest.mkdirs()) { "Tidak dapat membuat ${dest.absolutePath}." }
-        val target = RemoteNames.safeChild(dest, RemoteNames.localName("${repo.owner}-${repo.name}") + ".zip")
+        val target = RemoteNames.safeChild(dest, RemoteNames.localName("${repo.owner}_${repo.name}") + ".zip")
         val download = RemoteNames.safeChild(dest, ".lotura-${UUID.randomUUID()}.zip")
         val stage = RemoteNames.safeChild(dest, ".lotura-${UUID.randomUUID()}.zip")
         try {
