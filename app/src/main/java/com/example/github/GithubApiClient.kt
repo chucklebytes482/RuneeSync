@@ -65,7 +65,8 @@ class GithubApiClient(
                             fullName = obj.optString("full_name", ""),
                             defaultBranch = obj.optString("default_branch", "main"),
                             isPrivate = obj.optBoolean("private", false),
-                            archived = obj.optBoolean("archived", false)
+                            archived = obj.optBoolean("archived", false),
+                            pushedAt = com.example.drive.DriveJsonParser.parseRfc3339Millis(obj.optString("pushed_at", ""))
                         )
                     )
                 }

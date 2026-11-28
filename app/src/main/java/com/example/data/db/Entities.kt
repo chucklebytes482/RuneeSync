@@ -59,5 +59,6 @@ data class GithubRepoEntity(
     val defaultBranch: String,
     val isPrivate: Boolean,
     val archived: Boolean,
-    val localPath: String
+    val localPath: String,
+    @ColumnInfo(defaultValue = "0") val pushedAt: Long = 0L
 )

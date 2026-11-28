@@ -12,7 +12,8 @@ data class GithubRepoSummary(
     val fullName: String,
     val defaultBranch: String,
     val isPrivate: Boolean,
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    val pushedAt: Long = 0L
 )
 
 data class GithubTreeEntry(val name: String, val sha: String, val mode: String, val type: String)

@@ -54,7 +54,7 @@ interface MirrorJobDao {
 
 @Dao
 interface GithubRepoDao {
-    @Query("SELECT * FROM github_repos ORDER BY fullName ASC")
+    @Query("SELECT * FROM github_repos ORDER BY pushedAt DESC, fullName ASC")
     fun observeAll(): Flow<List<GithubRepoEntity>>
 
     @Query("SELECT * FROM github_repos WHERE fullName = :fullName")

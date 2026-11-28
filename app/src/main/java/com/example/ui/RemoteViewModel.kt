@@ -650,7 +650,8 @@ internal class RemoteViewModel(application: Application) : AndroidViewModel(appl
             defaultBranch = defaultBranch,
             isPrivate = isPrivate,
             archived = archived,
-            localPath = ""
+            localPath = "",
+            pushedAt = pushedAt
         )
 
     private fun checkOnline(context: Context): Boolean {
