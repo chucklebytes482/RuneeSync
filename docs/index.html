@@ -461,20 +461,22 @@
     <nav class="toc" aria-label="Daftar isi panduan">
       <a href="#persiapan">1. Sebelum mulai</a>
       <a href="#akun">2. Sambungkan akun</a>
-      <a href="#pilih">3. Melihat folder</a>
-      <a href="#salin">4. Unduh dan unggah</a>
-      <a href="#jelajah">5. Jelajahi dan edit file</a>
-      <a href="#hapus">6. Putuskan akun</a>
+      <a href="#telusuri">3. Menelusuri folder</a>
+      <a href="#unduh">4. Unduh file</a>
+      <a href="#unggah">5. Unggah ke remote</a>
+      <a href="#ubah">6. Ubah file di GitHub</a>
+      <a href="#autosync">7. Auto sync ke Drive</a>
+      <a href="#putus">8. Putuskan akun</a>
     </nav>
 
     <section id="persiapan" class="card">
       <h2>1. Sebelum mulai</h2>
       <ul>
         <li>
-          Saat aplikasi meminta izin, pilih <strong>izinkan akses ke semua file</strong>. Lotura perlu izin ini agar
-          bisa menyimpan file di HP Anda.
+          Saat aplikasi meminta izin, pilih <strong>izinkan akses ke semua file</strong>. Lotura memerlukan izin ini untuk
+          menyimpan unduhan di HP dan untuk menampilkan folder autosync.
         </li>
-        <li>Pastikan HP terhubung ke internet.</li>
+        <li>Pastikan HP terhubung ke internet. Tanpa koneksi, daftar akun tetap tampil tetapi isi remote tidak bisa dimuat.</li>
       </ul>
     </section>
 
@@ -482,17 +484,23 @@
       <h2>2. Sambungkan akun</h2>
       <h3>Google Drive</h3>
       <ol>
-        <li>Di layar utama, ketuk <em>Sambungkan Google Drive</em>.</li>
-        <li>Pilih akun Google Anda, lalu izinkan akses. Anda bisa menyambungkan lebih dari satu akun.</li>
+        <li>Di tab <em>Google Drive</em>, ketuk <em>Sambungkan Google Drive</em>.</li>
+        <li>Pilih akun Google Anda lalu izinkan akses. Anda bisa menyambungkan lebih dari satu akun.</li>
       </ol>
       <h3>GitHub</h3>
       <ol>
-        <li>Di layar utama, ketuk <em>Tambahkan akun GitHub</em>.</li>
+        <li>Di tab <em>GitHub</em>, ketuk <em>Tambahkan akun GitHub</em>.</li>
         <li>
-          Buat kode akses di situs GitHub dengan izin untuk membaca dan mengubah isi repo. Tempel kode itu di
-          Lotura, lalu ketuk <em>Sambungkan</em>.
+          Buat <strong>fine-grained Personal Access Token</strong> di GitHub dengan izin <strong>Contents</strong> untuk
+          repo yang ingin dipakai. Izin <em>Read</em> cukup untuk melihat dan mengunduh. Izin <em>Read and write</em>
+          diperlukan untuk mengunggah, mengubah, memindah, dan menghapus. Tempel token di Lotura, lalu ketuk <em>Sambungkan</em>.
+          Lotura memeriksa token sebelum menyimpannya.
         </li>
-        <li>Repo yang dapat dibaca oleh PAT akan muncul. Repo yang diarsipkan hanya bisa dijelajahi dan diunduh.</li>
+        <li>
+          Repo yang bisa diakses token akan muncul. Gunakan kolom <em>Cari repositori</em> untuk menyaring daftar.
+          Ketuk header akun untuk melipat atau membuka daftarnya. Ikon muat ulang di baris akun memperbarui daftar repo.
+        </li>
+        <li>Repo yang diarsipkan ditandai <em>Diarsipkan</em>. Repo ini hanya bisa dijelajahi dan diunduh.</li>
       </ol>
       <h3>Contoh tampilan kartu akun</h3>
       <p>Kartu Google Drive hanya menampilkan alamat email. Kartu GitHub hanya menampilkan username.</p>
@@ -500,43 +508,129 @@
       <div class="provider-card github" style="margin-top:10px"><strong>username-anda</strong></div>
     </section>
 
-    <section id="pilih" class="card">
-      <h2>3. Melihat folder</h2>
+    <section id="telusuri" class="card">
+      <h2>3. Menelusuri folder</h2>
       <ul>
-        <li>Pilih tab <em>Google Drive</em> atau <em>GitHub</em>, lalu ketuk akun Drive atau nama repo GitHub.</li>
-        <li>Ketuk folder untuk membukanya. Gunakan panah kembali untuk naik satu tingkat. Lotura menampilkan isi remote saja, bukan salinan di HP.</li>
-        <li>Di GitHub, Lotura membuka cabang bawaan repo. Ketuk ikon muat ulang untuk memperbarui isi folder atau daftar repo.</li>
-        <li>File dan folder berawalan titik, seperti <code>.env</code> dan <code>.github</code>, tidak ditampilkan.</li>
+        <li>Akun Drive langsung terbuka. Di GitHub, ketuk nama repo untuk membukanya.</li>
+        <li>Ketuk folder untuk membukanya. Panah kembali naik satu tingkat, dan ikon rumah kembali ke daftar akun.</li>
+        <li>Isi folder dimuat dari remote setiap kali Anda masuk ke folder. Lotura menampilkan isi remote, bukan salinan di HP.</li>
+        <li>Ketik di kolom <em>Cari di folder ini</em> untuk menyaring nama item pada folder yang sedang dibuka.</li>
+        <li>
+          GitHub membuka cabang bawaan repo. Penjelajah hanya menampilkan folder dan file berjenis markdown (.md),
+          json, gambar, dan dokumen seperti pdf, doc/docx, xls/xlsx, ppt/pptx, txt, csv, dan epub. Jenis file lain,
+          misalnya .kt atau .yml, tetap ada di repo dan ikut dalam ZIP, tetapi tidak tampil di penjelajah.
+        </li>
+        <li>File dan folder berawalan titik, seperti <code>.env</code> dan <code>.github</code>, tidak ditampilkan di Drive maupun GitHub.</li>
+        <li>
+          Di GitHub, ikon <strong>Salin URL</strong> ada di baris path untuk folder yang sedang dibuka, dan di setiap item.
+          URL memakai cabang bawaan: <code>tree/</code> untuk folder dan <code>blob/</code> untuk file.
+        </li>
       </ul>
     </section>
 
-    <section id="salin" class="card">
-      <h2>4. Unduh dan unggah</h2>
+    <section id="unduh" class="card">
+      <h2>4. Unduh file</h2>
+      <h3>Google Drive</h3>
       <ul>
-        <li>Di Google Drive, ketuk ikon <strong>Unduh</strong> di samping file atau folder. Folder disalin bersama subfoldernya, tanpa item tersembunyi.</li>
-        <li>Di GitHub, ketuk ikon <strong>Unduh ZIP</strong> di samping nama repo untuk menyimpan seluruh cabang bawaan sebagai satu berkas zip.</li>
-        <li>Zip GitHub masuk ke <code>/storage/emulated/0/github/&lt;owner&gt;_&lt;repo&gt;.zip</code> (isi langsung di root zip) dan menimpa zip lama dengan nama yang sama. Unduhan Drive masuk ke <code>/storage/emulated/0/google drive/&lt;email&gt;/</code> dan tidak menimpa file setempat.</li>
-        <li>Google Docs, Sheets, dan Slides diunduh sebagai file Office. Pintasan Drive dan format Drive tanpa format ekspor tidak ikut diunduh.</li>
-        <li>Buka folder tujuan dan ketuk ikon <strong>Unggah</strong>. Pilih <strong>Unggah file</strong> untuk memilih satu atau beberapa file sekaligus lewat pemilih Android.</li>
-        <li>Di Google Drive, pilih <strong>Unggah folder</strong>, lalu pilih folder di pemilih Android. Tambahkan folder lain dengan <strong>Tambah folder</strong> atau langsung ketuk <strong>Unggah</strong>. Struktur folder, termasuk subfolder kosong, dipertahankan. Android membatasi pemilihan beberapa lokasi, misalnya root penyimpanan dan folder <code>Download</code> pada Android 11 ke atas.</li>
-        <li>Di GitHub, <strong>Unggah ZIP</strong> hanya muncul di root repo, dan memilih satu berkas .zip. Lotura mengekstraknya dan mengunggah isinya dengan struktur folder asli, termasuk file tersembunyi seperti <code>.github</code>, sehingga zip hasil unduhan bisa diunggah kembali menjadi repo yang sama. Batasan: mode file executable dan symlink tidak dipertahankan, dan file di atas 45 MiB tidak bisa diunggah.</li>
-        <li>File atau folder tersembunyi tidak bisa dipilih untuk diunggah. Item tersembunyi di dalam folder yang dipilih dilewati. Item remote bernama sama tidak ditimpa. Batas unggah GitHub: 45 MiB per file.</li>
+        <li>Ketuk ikon <strong>Unduh</strong> di samping file atau folder. Folder disalin beserta seluruh subfoldernya ke <code>/storage/emulated/0/google drive/&lt;email&gt;/</code>.</li>
+        <li>Google Docs, Sheets, dan Slides diunduh sebagai .docx, .xlsx, dan .pptx. Pintasan dan format Google lain yang tidak punya format ekspor (misalnya Forms) tidak bisa diunduh.</li>
+        <li>Item yang namanya sudah ada di HP tidak ditimpa. Unduhan baru diberi akhiran angka, misalnya <code>laporan (2).pdf</code>.</li>
+      </ul>
+      <h3>GitHub</h3>
+      <ul>
+        <li>
+          Ketuk ikon <strong>Unduh ZIP</strong> di samping nama repo, di tab GitHub. Tidak perlu membuka repo.
+          Seluruh cabang bawaan disimpan ke <code>/storage/emulated/0/github/&lt;owner&gt;_&lt;repo&gt;.zip</code>.
+        </li>
+        <li>
+          Isi zip berada langsung di root, tanpa folder pembungkus, dan ikut berkas tersembunyi. Unduhan berikutnya untuk
+          repo yang sama menimpa zip lama dengan nama itu.
+        </li>
+        <li>GitHub tidak punya unduh per file atau per folder. Gunakan ZIP untuk seluruh repo.</li>
+      </ul>
+      <p>Hasil unduhan hanya tersimpan di HP. Mengubah berkas di HP tidak mengubah file remote.</p>
+    </section>
+
+    <section id="unggah" class="card">
+      <h2>5. Unggah ke remote</h2>
+      <ul>
+        <li>Buka folder tujuan, lalu ketuk ikon <strong>Unggah</strong>. Tombol ini hanya ada di folder yang bisa diubah.</li>
+        <li>Pilih <strong>Unggah file</strong> untuk memilih satu atau beberapa file lewat pemilih Android. Berlaku untuk Drive dan GitHub.</li>
+        <li>
+          <strong>Google Drive, Unggah folder:</strong> pilih folder di pemilih Android, lalu ketuk <em>Tambah folder</em>
+          untuk menambah folder lain. Struktur folder, termasuk subfolder kosong, ikut diunggah. Android membatasi
+          pemilihan beberapa lokasi sekaligus, misalnya root penyimpanan dan folder <code>Download</code> pada Android 11 ke atas.
+        </li>
+        <li>
+          <strong>GitHub, Unggah ZIP:</strong> hanya muncul di root repo. Pilih satu berkas .zip. Lotura mengekstraknya
+          dan mengunggah isinya dengan struktur folder asli, termasuk file tersembunyi seperti <code>.github</code>.
+          Jadi zip hasil Unduh ZIP bisa diunggah kembali ke repo yang sama. Bit executable dan symlink tidak dipertahankan.
+        </li>
+        <li>
+          Item berawalan titik tidak bisa dipilih lewat <em>Unggah file</em> atau <em>Unggah folder</em>. Di dalam folder
+          yang dipilih, item berawalan titik dilewati.
+        </li>
+        <li>
+          <strong>Nama sama:</strong> jika ada item di folder tujuan yang namanya sama dengan item yang diunggah, seluruh
+          unggahan dibatalkan dengan pesan <em>Sudah ada item bernama …</em>. Tidak ada yang ditimpa. Ganti nama atau
+          hapus item lama lebih dulu, lalu ulangi.
+        </li>
+        <li>
+          <strong>Batas GitHub:</strong> 45 MiB per file. Jika ada file yang lebih besar, unggahan dibatalkan. File diunggah
+          satu per satu. Jika GitHub membatasi laju permintaan, Lotura menunggu dan mencoba lagi otomatis, hingga 8 kali.
+          Unggahan yang sangat besar tetap bisa gagal karena batas GitHub per jam. Pecah menjadi beberapa bagian jika itu terjadi.
+        </li>
+        <li>
+          <strong>Mirror (Drive, Unggah folder):</strong> centang <em>Mirror: samakan dengan Drive</em> agar folder di Drive
+          menjadi salinan persis dari folder di HP. Berkas yang sama (cocok MD5) dibiarkan. Berkas yang berbeda diganti.
+          Item Drive yang tidak ada di HP dipindah ke Sampah. Hanya isi folder yang dipilih yang disentuh.
+        </li>
       </ul>
     </section>
 
-    <section id="jelajah" class="card">
-      <h2>5. Buat folder dan hapus item</h2>
+    <section id="ubah" class="card">
+      <h2>6. Ubah file di GitHub</h2>
+      <h3>Pilih banyak</h3>
       <ul>
-        <li>Ketuk ikon <strong>Buat folder baru</strong>. Folder langsung dibuat di Drive atau di cabang GitHub yang aktif. GitHub memakai file penanda <code>.gitkeep</code> untuk folder kosong.</li>
-        <li>Ikon <strong>Hapus</strong> meminta konfirmasi. Di Drive, item masuk ke Sampah. Di GitHub, penghapusan tercatat sebagai commit. Menghapus folder juga menghapus isinya, termasuk item tersembunyi.</li>
-        <li>Fitur Sinkron lama sudah tidak ada. Mengubah hasil unduhan di HP tidak mengubah file remote.</li>
+        <li>Tekan lama sebuah item untuk memilihnya. Ketuk item lain untuk menambah pilihan. Tombol <em>Batal pilih</em> membatalkan pilihan.</li>
+        <li>Saat ada item terpilih, bilah aksi muncul: <strong>Ganti nama</strong> (hanya jika satu item), <strong>Pindah</strong>, dan <strong>Hapus</strong>.</li>
+        <li>Pindah membuka pemilih folder di repo yang sama. Root repo bisa dipilih sebagai tujuan.</li>
+        <li>Hapus meminta konfirmasi. Menghapus folder ikut menghapus seluruh isinya.</li>
+        <li>Setiap aksi menjadi satu commit, misalnya <code>Lotura: Pindah 3 item</code>, <code>Lotura: Hapus 2 item</code>, atau <code>Lotura: Ganti nama X ke Y</code>.</li>
+      </ul>
+      <h3>Edit file .md</h3>
+      <ul>
+        <li>Ketuk file .md untuk membuka editornya. Ketuk ikon <strong>Ubah</strong> untuk mulai menyunting.</li>
+        <li>Perubahan dikumpulkan sebagai draft. Ketuk <strong>Selesai</strong> untuk mengirimnya sebagai satu commit.</li>
+        <li><strong>Batal</strong>, atau kembali saat ada perubahan belum dikirim, meminta konfirmasi lalu membuang draft.</li>
+      </ul>
+      <h3>Buat folder dan hapus item</h3>
+      <ul>
+        <li>Ketuk ikon <strong>Buat folder baru</strong>, lalu isi nama. GitHub memakai file penanda <code>.gitkeep</code> untuk folder kosong.</li>
+        <li><strong>Google Drive:</strong> ikon <strong>Hapus</strong> di samping item meminta konfirmasi, lalu item dipindah ke Sampah Google Drive. Ganti nama, pindah, dan pilih banyak tidak tersedia di Drive.</li>
+        <li><strong>GitHub:</strong> hapus lewat pilih banyak, bukan ikon per item. Penghapusan tercatat sebagai commit.</li>
+        <li>Repo yang diarsipkan tidak bisa diubah. Tombol unggah, buat folder, pindah, dan hapus tidak tersedia.</li>
       </ul>
     </section>
 
-    <section id="hapus" class="card">
-      <h2>6. Putuskan akun</h2>
+    <section id="autosync" class="card">
+      <h2>7. Auto sync ke Drive</h2>
       <ul>
-        <li>Ketuk ikon putuskan di baris akun GitHub atau Google Drive, untuk memutuskan akun dari Lotura.</li>
+        <li>Di tab <em>Google Drive</em>, di bawah kartu akun, Lotura menampilkan daftar folder di <code>/storage/emulated/0/autosync</code>. Folder ini dibuat otomatis jika belum ada. Daftar ini butuh izin Akses semua file.</li>
+        <li>Hanya folder yang ditampilkan. Untuk mengubah isinya, gunakan aplikasi file HP Anda.</li>
+        <li>
+          Ketuk ikon <strong>jadwal</strong> di samping folder, pilih interval <em>1 jam</em>, <em>6 jam</em>, atau <em>1 hari</em>,
+          lalu ketuk <strong>Aktifkan</strong>. Folder disalin ke <code>Google Drive/autosync/&lt;nama folder&gt;</code> dengan cara mirror.
+        </li>
+        <li>Status jadwal tampil di bawah nama folder: <em>Belum dijadwalkan</em>, <em>Terjadwal · Setiap 6 jam</em>, atau <em>Jadwal dinonaktifkan</em>. Sakelar mengaktifkan atau menonaktifkan jadwal.</li>
+        <li>Karena memakai mirror, item di folder Drive yang tidak ada di HP dipindah ke Sampah setiap kali sinkron.</li>
+      </ul>
+    </section>
+
+    <section id="putus" class="card">
+      <h2>8. Putuskan akun</h2>
+      <ul>
+        <li>Ketuk ikon putuskan di baris akun GitHub atau Google Drive untuk menghapus akun dari Lotura. Konfirmasi diminta terlebih dahulu.</li>
         <li>Memutuskan akun tidak menghapus file Anda, baik di HP maupun di Google Drive atau GitHub.</li>
       </ul>
     </section>
