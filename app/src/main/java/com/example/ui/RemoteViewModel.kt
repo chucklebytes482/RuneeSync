@@ -198,7 +198,8 @@ internal class RemoteViewModel(application: Application) : AndroidViewModel(appl
     }
 
     fun beginZipUpload(): Boolean {
-        if (_uiState.value.location?.source !is Source.Github) return false
+        val location = _uiState.value.location ?: return false
+        if (location.source !is Source.Github || location.folders.isNotEmpty()) return false
         return preparePicker()
     }
 

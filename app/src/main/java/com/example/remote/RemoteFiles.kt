@@ -191,6 +191,7 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
     /** Ekstrak zip ke cache, lalu unggah isinya ke GitHub dengan struktur folder asli. */
     suspend fun uploadZip(location: Location, uri: Uri): String = withContext(Dispatchers.IO) {
         check(location.source is Source.Github) { "Unggah ZIP hanya untuk GitHub." }
+        check(location.folders.isEmpty()) { "Unggah ZIP hanya bisa di root repo." }
         val archive = File.createTempFile("lotura-zip-", ".zip", app.cacheDir)
         val dir = File(app.cacheDir, "lotura-zip-${UUID.randomUUID()}")
         try {

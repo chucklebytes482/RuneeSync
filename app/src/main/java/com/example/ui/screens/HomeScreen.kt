@@ -319,7 +319,7 @@ private fun BrowserScreen(
                                     uploadMenu = false
                                     onUploadFolders()
                                 }, modifier = Modifier.testTag("upload_folders"))
-                            } else {
+                            } else if (location.folders.isEmpty()) {
                                 DropdownMenuItem(text = { Text("Unggah ZIP") }, onClick = {
                                     uploadMenu = false
                                     onUploadZip()
