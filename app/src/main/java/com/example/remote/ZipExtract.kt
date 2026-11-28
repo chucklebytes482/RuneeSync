@@ -1,6 +1,7 @@
 package com.example.remote
 
 import java.io.File
+import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
@@ -8,11 +9,15 @@ import java.util.zip.ZipInputStream
  * Ekstrak [archive] ke [dest] dengan struktur folder asli. Entri tersembunyi, nama tidak valid, dan
  * entri yang keluar dari [dest] dilewati. Mengembalikan jumlah berkas yang dilewati.
  */
-internal fun extractZipSafely(archive: File, dest: File): Int {
+internal fun extractZipSafely(archive: File, dest: File): Int =
+    archive.inputStream().use { extractZipSafely(it, dest) }
+
+/** Sama seperti [extractZipSafely], tetapi membaca langsung dari [input] tanpa berkas perantara. */
+internal fun extractZipSafely(input: InputStream, dest: File): Int {
     var skipped = 0
     val root = dest.canonicalFile
     check(root.isDirectory || root.mkdirs()) { "Tidak dapat membuat folder sementara." }
-    ZipInputStream(archive.inputStream().buffered()).use { zin ->
+    ZipInputStream(input.buffered()).use { zin ->
         while (true) {
             val entry = zin.nextEntry ?: break
             val target = safeTarget(root, entry)

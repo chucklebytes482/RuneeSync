@@ -188,28 +188,28 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
         upload(location, scanUploadTrees(roots, picker::children), mode)
     }
 
-    /** Ekstrak zip ke cache, lalu unggah isinya ke GitHub dengan struktur folder asli. */
+    /** Ekstrak zip langsung dari stream ke cache, lalu unggah isinya ke GitHub dengan struktur folder asli. */
     suspend fun uploadZip(location: Location, uri: Uri): String = withContext(Dispatchers.IO) {
         check(location.source is Source.Github) { "Unggah ZIP hanya untuk GitHub." }
         check(location.folders.isEmpty()) { "Unggah ZIP hanya bisa di root repo." }
-        val archive = File.createTempFile("lotura-zip-", ".zip", app.cacheDir)
         val dir = File(app.cacheDir, "lotura-zip-${UUID.randomUUID()}")
         try {
-            checkNotNull(app.contentResolver.openInputStream(uri)) { "ZIP tidak bisa dibaca." }.use { input ->
-                archive.outputStream().use { input.copyTo(it) }
-            }
-            val skipped = extractZipSafely(archive, dir)
+            val skipped = checkNotNull(app.contentResolver.openInputStream(uri)) { "ZIP tidak bisa dibaca." }
+                .use { extractZipSafely(it, dir) }
             val roots = dir.listFiles().orEmpty().map { UploadDocument(it.name, Uri.fromFile(it), it.isDirectory) }
             require(roots.isNotEmpty()) { "ZIP tidak berisi file yang bisa diunggah." }
             val tree = scanUploadTrees(roots, picker::children, allowHidden = true)
-            upload(location, UploadTree(tree.items, tree.skipped + skipped), UploadMode.ADD)
+            upload(location, UploadTree(tree.items, tree.skipped + skipped), UploadMode.ADD, ownedFiles = true)
         } finally {
-            archive.delete()
             dir.deleteRecursively()
         }
     }
 
-    private suspend fun upload(location: Location, tree: UploadTree<Uri>, mode: UploadMode): String {
+    /**
+     * [ownedFiles]: berkas sudah berada di folder sementara milik aplikasi (hasil ekstrak zip), sehingga
+     * tidak perlu disalin lagi. Ukurannya cukup dicek dengan [File.length].
+     */
+    private suspend fun upload(location: Location, tree: UploadTree<Uri>, mode: UploadMode, ownedFiles: Boolean = false): String {
         check(location.writable && tree.items.isNotEmpty())
         check(mode == UploadMode.ADD || location.source is Source.Drive) { "Mode mirror hanya untuk Google Drive." }
         val scratch = mutableListOf<File>()
@@ -219,6 +219,11 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
             val staged = tree.items.mapUploadFiles { item ->
                 coroutineContext.ensureActive()
                 val (name, uri) = item
+                if (ownedFiles) {
+                    val file = File(checkNotNull(uri.path) { "$name tidak bisa dibaca." })
+                    check(file.length() <= limit) { "$name melebihi batas unggah GitHub (45 MiB)." }
+                    return@mapUploadFiles file
+                }
                 val temp = File.createTempFile("lotura-upload-", ".tmp", app.cacheDir).also { scratch += it }
                 checkNotNull(app.contentResolver.openInputStream(uri)) { "File $name tidak bisa dibaca." }.use { input ->
                     temp.outputStream().use { out ->
@@ -246,8 +251,9 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
                 is Source.Github -> uploadToGithub(location, source, staged)
             }
             val folderCount = staged.count { it is UploadItem.Folder }
-            val message = if (folderCount == 0) "${scratch.size} file terunggah."
-                else "$folderCount folder terunggah (${scratch.size} file)."
+            val fileCount = staged.fileCount()
+            val message = if (folderCount == 0) "$fileCount file terunggah."
+                else "$folderCount folder terunggah ($fileCount file)."
             return message + if (tree.skipped > 0) " ${tree.skipped} item tersembunyi dilewati." else ""
         } finally {
             scratch.forEach { it.delete() }

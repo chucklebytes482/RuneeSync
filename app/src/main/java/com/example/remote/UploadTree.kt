@@ -69,3 +69,10 @@ internal fun <T> List<UploadItem<T>>.gitUploadFiles(): List<GitUploadFile<T>> = 
     }
     this@gitUploadFiles.forEach { visit(it, "") }
 }
+
+internal fun <T> List<UploadItem<T>>.fileCount(): Int = sumOf { item ->
+    when (item) {
+        is UploadItem.File -> 1
+        is UploadItem.Folder -> item.children.fileCount()
+    }
+}
