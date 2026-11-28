@@ -197,7 +197,22 @@ internal class RemoteViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    fun beginZipUpload(): Boolean {
+        if (_uiState.value.location?.source !is Source.Github) return false
+        return preparePicker()
+    }
+
+    fun uploadZip(uri: Uri?) {
+        if (_uiState.value.folderUpload != null) return
+        val target = pickerTarget ?: return
+        pickerTarget = null
+        if (uri != null && target == _uiState.value.location) {
+            runBusy(target, refresh = true) { files.uploadZip(target, uri) }
+        }
+    }
+
     fun beginFolderUpload(): Boolean {
+        if (_uiState.value.location?.source !is Source.Drive) return false
         if (!preparePicker()) return false
         _uiState.update { it.copy(folderUpload = FolderUploadQueue()) }
         return true

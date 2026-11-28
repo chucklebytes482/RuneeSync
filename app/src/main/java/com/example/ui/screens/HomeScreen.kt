@@ -73,6 +73,7 @@ internal fun HomeScreen(
     onConnectDrive: () -> Unit,
     onUploadFiles: () -> Unit,
     onUploadFolders: () -> Unit,
+    onUploadZip: () -> Unit,
     onDownload: (RemoteEntry) -> Unit,
     onDownloadRepo: (GithubRepoEntity) -> Unit
 ) {
@@ -86,7 +87,7 @@ internal fun HomeScreen(
     }
     if (location != null) {
         BackHandler { viewModel.back() }
-        BrowserScreen(modifier, state, location, viewModel, onUploadFiles, onUploadFolders, onDownload)
+        BrowserScreen(modifier, state, location, viewModel, onUploadFiles, onUploadFolders, onUploadZip, onDownload)
         return
     }
 
@@ -261,6 +262,7 @@ private fun BrowserScreen(
     modifier: Modifier, state: BrowserState, location: Location, viewModel: RemoteViewModel,
     onUploadFiles: () -> Unit,
     onUploadFolders: () -> Unit,
+    onUploadZip: () -> Unit,
     onDownload: (RemoteEntry) -> Unit
 ) {
     var uploadMenu by remember(location) { mutableStateOf(false) }
@@ -312,10 +314,17 @@ private fun BrowserScreen(
                                 uploadMenu = false
                                 onUploadFiles()
                             }, modifier = Modifier.testTag("upload_files"))
-                            DropdownMenuItem(text = { Text("Unggah folder") }, onClick = {
-                                uploadMenu = false
-                                onUploadFolders()
-                            }, modifier = Modifier.testTag("upload_folders"))
+                            if (location.source is Source.Drive) {
+                                DropdownMenuItem(text = { Text("Unggah folder") }, onClick = {
+                                    uploadMenu = false
+                                    onUploadFolders()
+                                }, modifier = Modifier.testTag("upload_folders"))
+                            } else {
+                                DropdownMenuItem(text = { Text("Unggah ZIP") }, onClick = {
+                                    uploadMenu = false
+                                    onUploadZip()
+                                }, modifier = Modifier.testTag("upload_zip"))
+                            }
                         }
                     }
                 }

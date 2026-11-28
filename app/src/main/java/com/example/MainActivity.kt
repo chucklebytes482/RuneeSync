@@ -157,6 +157,10 @@ private fun SyncBebasRootApp(viewModel: RemoteViewModel) {
         viewModel.uploadSelected(it)
     }
 
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        viewModel.uploadZip(it)
+    }
+
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
         viewModel.onFolderPicked(it)
     }
@@ -195,6 +199,14 @@ private fun SyncBebasRootApp(viewModel: RemoteViewModel) {
                 }
             },
             onUploadFolders = { if (viewModel.beginFolderUpload()) addFolder() },
+            onUploadZip = {
+                if (viewModel.beginZipUpload()) {
+                    runCatching { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }.onFailure {
+                        viewModel.uploadZip(null)
+                        viewModel.showMessage("Pemilih file Android tidak tersedia.")
+                    }
+                }
+            },
             onDownload = { entry -> downloadWithStorage { viewModel.download(entry) } },
             onDownloadRepo = { repo -> downloadWithStorage { viewModel.downloadRepoZip(repo) } }
         )

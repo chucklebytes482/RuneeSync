@@ -188,6 +188,26 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
         upload(location, scanUploadTrees(roots, picker::children), mode)
     }
 
+    /** Ekstrak zip ke cache, lalu unggah isinya ke GitHub dengan struktur folder asli. */
+    suspend fun uploadZip(location: Location, uri: Uri): String = withContext(Dispatchers.IO) {
+        check(location.source is Source.Github) { "Unggah ZIP hanya untuk GitHub." }
+        val archive = File.createTempFile("lotura-zip-", ".zip", app.cacheDir)
+        val dir = File(app.cacheDir, "lotura-zip-${UUID.randomUUID()}")
+        try {
+            checkNotNull(app.contentResolver.openInputStream(uri)) { "ZIP tidak bisa dibaca." }.use { input ->
+                archive.outputStream().use { input.copyTo(it) }
+            }
+            val skipped = extractZipSafely(archive, dir)
+            val roots = dir.listFiles().orEmpty().map { UploadDocument(it.name, Uri.fromFile(it), it.isDirectory) }
+            require(roots.isNotEmpty()) { "ZIP tidak berisi file yang bisa diunggah." }
+            val tree = scanUploadTrees(roots, picker::children)
+            upload(location, UploadTree(tree.items, tree.skipped + skipped), UploadMode.ADD)
+        } finally {
+            archive.delete()
+            dir.deleteRecursively()
+        }
+    }
+
     private suspend fun upload(location: Location, tree: UploadTree<Uri>, mode: UploadMode): String {
         check(location.writable && tree.items.isNotEmpty())
         check(mode == UploadMode.ADD || location.source is Source.Drive) { "Mode mirror hanya untuk Google Drive." }
