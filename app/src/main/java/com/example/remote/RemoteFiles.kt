@@ -508,24 +508,48 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
     }
 
     /**
-     * Unduh seluruh isi cabang bawaan [repo] sebagai <repo>.zip di /storage/emulated/0/github/.
-     * Unduhan berikutnya menimpa berkas zip dengan nama yang sama.
+     * Unduh seluruh isi cabang bawaan [repo] ke /storage/emulated/0/github/<owner>/<repo>.zip.
+     * Isi zip langsung di root, tanpa folder pembungkus dari GitHub. Unduhan berikutnya menimpa zip yang sama.
      */
     suspend fun downloadRepoZip(repo: GithubRepoEntity): String = withContext(Dispatchers.IO) {
         val token = app.repository.getGithubPat(repo.accountId)
             ?: error("PAT tidak tersedia. Sambungkan ulang akun GitHub.")
-        val dest = File(Environment.getExternalStorageDirectory(), "github")
+        val root = File(Environment.getExternalStorageDirectory(), "github")
+        val dest = RemoteNames.safeChild(root, RemoteNames.localName(repo.owner))
         check(dest.isDirectory || dest.mkdirs()) { "Tidak dapat membuat ${dest.absolutePath}." }
         val target = RemoteNames.safeChild(dest, RemoteNames.localName(repo.name) + ".zip")
+        val download = RemoteNames.safeChild(dest, ".lotura-${UUID.randomUUID()}.zip")
         val stage = RemoteNames.safeChild(dest, ".lotura-${UUID.randomUUID()}.zip")
         try {
-            github.downloadRepoZip(token, repo.owner, repo.name, repo.defaultBranch, stage)
+            github.downloadRepoZip(token, repo.owner, repo.name, repo.defaultBranch, download)
+            stripWrapperFolder(download, stage)
             if (target.exists()) check(target.delete()) { "Tidak dapat mengganti ${target.name}." }
             check(stage.renameTo(target)) { "Tidak dapat menyimpan unduhan." }
         } finally {
+            download.delete()
             stage.delete()
         }
         "Disimpan ${target.name} ke ${dest.absolutePath}."
+    }
+
+    /**
+     * Zipball GitHub membungkus semua isi dalam satu folder (owner-repo-sha/). Salin ke [out] tanpa lapisan itu.
+     */
+    private fun stripWrapperFolder(input: File, out: File) {
+        java.util.zip.ZipInputStream(input.inputStream().buffered()).use { zin ->
+            java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { zout ->
+                while (true) {
+                    val entry = zin.nextEntry ?: break
+                    val inner = entry.name.substringAfter('/', missingDelimiterValue = "")
+                    if (inner.isNotEmpty()) {
+                        zout.putNextEntry(java.util.zip.ZipEntry(inner).apply { time = entry.time })
+                        if (!entry.isDirectory) zin.copyTo(zout)
+                        zout.closeEntry()
+                    }
+                    zin.closeEntry()
+                }
+            }
+        }
     }
 
     private fun downloadDir(source: Source.Drive): File {
