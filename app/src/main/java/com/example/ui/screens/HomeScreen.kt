@@ -7,7 +7,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
+import com.example.remote.GithubLinks
 import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -261,6 +266,7 @@ private fun BrowserScreen(
     var bulkDelete by remember(location) { mutableStateOf(false) }
     var rename by remember(location) { mutableStateOf(false) }
     var renameText by remember(location) { mutableStateOf("") }
+    val context = LocalContext.current
     val isGithub = location.source is Source.Github
     val canEdit = location.writable && state.ready && !state.busy
     val listed = state.entries.filter { it.name.contains(search, ignoreCase = true) }
@@ -314,6 +320,13 @@ private fun BrowserScreen(
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(path, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(vertical = 4.dp))
+            if (location.source is Source.Github) {
+                IconButton(onClick = {
+                    copyGithubUrl(context, GithubLinks.url(location.source.repo, location.ref, true))
+                }, modifier = Modifier.testTag("copy_url_current")) {
+                    Icon(Icons.Default.ContentCopy, "Salin URL folder ini")
+                }
+            }
         }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("remote_progress"))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
@@ -576,4 +589,10 @@ private fun scheduleStatus(job: MirrorJobEntity?): String = when {
     job == null -> "Belum dijadwalkan"
     job.enabled -> "Terjadwal · ${MirrorAutoSync.label(job.intervalHours)}"
     else -> "Jadwal dinonaktifkan"
+}
+
+private fun copyGithubUrl(context: Context, url: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("URL GitHub", url))
+    Toast.makeText(context, "URL disalin", Toast.LENGTH_SHORT).show()
 }
