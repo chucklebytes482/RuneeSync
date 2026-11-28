@@ -73,7 +73,8 @@ internal fun HomeScreen(
     onConnectDrive: () -> Unit,
     onUploadFiles: () -> Unit,
     onUploadFolders: () -> Unit,
-    onDownload: (RemoteEntry) -> Unit
+    onDownload: (RemoteEntry) -> Unit,
+    onDownloadRepo: (GithubRepoEntity) -> Unit
 ) {
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
@@ -167,6 +168,10 @@ internal fun HomeScreen(
                             items(matches, key = { "repo_${it.fullName}" }) { repo ->
                                 SourceRow(repo.fullName, if (repo.archived) "Diarsipkan · ${repo.defaultBranch}" else repo.defaultBranch,
                                     onOpen = { viewModel.openSource(Source.Github(repo)) }) {
+                                    IconButton(onClick = { onDownloadRepo(repo) }, enabled = !state.busy,
+                                        modifier = Modifier.testTag("download_repo_zip_${repo.fullName}")) {
+                                        Icon(Icons.Default.Download, "Unduh ZIP ${repo.fullName}")
+                                    }
                                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Buka ${repo.fullName}",
                                         modifier = Modifier.padding(12.dp))
                                 }
@@ -400,10 +405,6 @@ private fun BrowserScreen(
                     IconButton(onClick = viewModel::openMovePicker, enabled = canEdit,
                         modifier = Modifier.testTag("move_selected")) {
                         Icon(Icons.Default.DriveFileMove, "Pindah item terpilih")
-                    }
-                    IconButton(onClick = viewModel::downloadSelected, enabled = !state.busy,
-                        modifier = Modifier.testTag("download_selected")) {
-                        Icon(Icons.Default.Download, "Unduh item terpilih")
                     }
                     IconButton(onClick = { bulkDelete = true }, enabled = canEdit,
                         modifier = Modifier.testTag("delete_selected")) {

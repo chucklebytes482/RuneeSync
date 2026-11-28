@@ -307,26 +307,31 @@ internal class RemoteViewModel(application: Application) : AndroidViewModel(appl
         summarizeDownload(location, listOf(item))
     }
 
-    fun downloadSelected() {
-        val items = selectedItems()
-        runOn(items, refresh = false) { location ->
-            val message = summarizeDownload(location, items)
-            clearSelection()
-            message
+    /** Unduh seluruh cabang bawaan satu repo GitHub sebagai zip. Dipanggil dari daftar repo, tanpa folder terbuka. */
+    fun downloadRepoZip(repo: GithubRepoEntity) {
+        if (_uiState.value.busy || _uiState.value.location != null) return
+        _uiState.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            val message = try {
+                files.downloadRepoZip(repo)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.message ?: "Unduh ZIP gagal."
+            } finally {
+                _uiState.update { it.copy(busy = false) }
+            }
+            showMessage(message)
         }
     }
 
     private suspend fun summarizeDownload(location: Location, items: List<RemoteEntry>): String {
         val batch = files.downloadMany(location, items)
-        val dir = batch.files.firstOrNull()?.parentFile?.absolutePath.orEmpty()
-        if (batch.files.isEmpty()) {
-            return if (batch.unchanged > 0) "Sudah ada di perangkat dan sama, tidak diunduh ulang."
-            else "Tidak ada item yang bisa diunduh."
-        }
+        if (batch.files.isEmpty()) return "Tidak ada item yang bisa diunduh."
+        val dir = batch.files.first().parentFile?.absolutePath.orEmpty()
         val parts = StringBuilder("Disimpan ${batch.files.size} item ke $dir")
-        if (batch.unchanged > 0) parts.append(" • ${batch.unchanged} sudah sama, dilewati.")
         if (batch.skipped > 0) parts.append(" • ${batch.skipped} item tidak mendukung unduhan.")
-        if (batch.unchanged == 0 && batch.skipped == 0) parts.append(".")
+        else parts.append(".")
         return parts.toString()
     }
 

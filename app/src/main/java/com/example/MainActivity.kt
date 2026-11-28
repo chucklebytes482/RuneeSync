@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.drive.GoogleAuthManager
 import com.example.drive.findActivity
-import com.example.remote.RemoteEntry
 import com.example.remote.Source
 import com.example.ui.RemoteViewModel
 import com.example.ui.components.StoragePermissionHelper
@@ -122,12 +121,12 @@ private fun SyncBebasRootApp(viewModel: RemoteViewModel) {
         viewModel.consumeSnackbar()
     }
 
-    var pendingDownload by remember { mutableStateOf<RemoteEntry?>(null) }
+    var pendingDownload by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun finishStorageRequest() {
         hasStoragePermission = StoragePermissionHelper.hasAllFilesAccess(context)
-        val entry = pendingDownload ?: return
+        val download = pendingDownload ?: return
         pendingDownload = null
-        if (hasStoragePermission) viewModel.download(entry)
+        if (hasStoragePermission) download()
         else viewModel.showMessage("Izin penyimpanan diperlukan untuk mengunduh file.")
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -135,6 +134,24 @@ private fun SyncBebasRootApp(viewModel: RemoteViewModel) {
     }
     val storageSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         finishStorageRequest()
+    }
+    // Unduhan memerlukan akses semua file. Bila belum ada, minta izin dulu lalu jalankan [download].
+    fun downloadWithStorage(download: () -> Unit) {
+        if (hasStoragePermission) {
+            download()
+            return
+        }
+        pendingDownload = download
+        if (android.os.Build.VERSION.SDK_INT < 30) {
+            permissionLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            runCatching {
+                storageSettings.launch(StoragePermissionHelper.buildAllFilesSettingsIntent(context))
+            }.onFailure {
+                pendingDownload = null
+                viewModel.showMessage("Buka Pengaturan Android → Akses Semua File untuk Lotura.")
+            }
+        }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
         viewModel.uploadSelected(it)
@@ -178,22 +195,8 @@ private fun SyncBebasRootApp(viewModel: RemoteViewModel) {
                 }
             },
             onUploadFolders = { if (viewModel.beginFolderUpload()) addFolder() },
-            onDownload = { entry ->
-                if (hasStoragePermission) viewModel.download(entry)
-                else {
-                    pendingDownload = entry
-                    if (android.os.Build.VERSION.SDK_INT < 30) {
-                        permissionLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                    } else {
-                        runCatching {
-                            storageSettings.launch(StoragePermissionHelper.buildAllFilesSettingsIntent(context))
-                        }.onFailure {
-                            pendingDownload = null
-                            viewModel.showMessage("Buka Pengaturan Android → Akses Semua File untuk Lotura.")
-                        }
-                    }
-                }
-            }
+            onDownload = { entry -> downloadWithStorage { viewModel.download(entry) } },
+            onDownloadRepo = { repo -> downloadWithStorage { viewModel.downloadRepoZip(repo) } }
         )
     }
 }

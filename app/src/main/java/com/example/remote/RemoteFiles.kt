@@ -16,7 +16,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
-import java.util.zip.ZipFile
 import kotlin.coroutines.coroutineContext
 
 /** Nama folder yang dipakai bersama: di perangkat (/storage/emulated/0/autosync) dan di root Google Drive. */
@@ -52,7 +51,7 @@ internal data class RemoteEntry(
 }
 
 
-internal data class DownloadBatch(val files: List<File>, val skipped: Int, val unchanged: Int = 0)
+internal data class DownloadBatch(val files: List<File>, val skipped: Int)
 
 internal enum class UploadMode { ADD, MIRROR }
 
@@ -473,45 +472,29 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
     }
 
     /**
-     * Unduh beberapa item. Folder GitHub menjadi <repo>_<nama>.zip, folder Drive tetap berupa folder.
-     * GitHub memakai satu folder datar <lokal>/github/. Item yang isinya sama dengan GitHub dilewati
-     * tanpa unduh ulang: berkas dicek lewat SHA blob, folder lewat komentar zip yang berisi SHA tree.
-     * Item yang berbeda menimpa berkas lokal.
+     * Unduh beberapa item Google Drive. Folder tetap berupa folder di <lokal>/google drive/<email>/.
+     * Unduhan GitHub hanya lewat [downloadRepoZip].
      */
     suspend fun downloadMany(location: Location, items: List<RemoteEntry>): DownloadBatch = withContext(Dispatchers.IO) {
+        val source = location.source as? Source.Drive ?: error("Unduh item hanya untuk Google Drive.")
         check(items.isNotEmpty() && items.all { it.downloadable && RemoteNames.visible(it.name) })
-        val dest = downloadDir(location)
-        val github = location.source as? Source.Github
+        val dest = downloadDir(source)
         val files = mutableListOf<File>()
         var skipped = 0
-        var unchanged = 0
         for (item in items) {
             coroutineContext.ensureActive()
-            val fixed = github?.let {
-                File(dest, RemoteNames.localName("${RemoteNames.localName(it.repo.name)}_${item.name}" + if (item.isFolder) ".zip" else ""))
-            }
-            if (fixed != null && isUnchanged(fixed, item)) {
-                unchanged++
-                continue
-            }
             val stage = RemoteNames.safeChild(dest, ".lotura-${UUID.randomUUID()}")
             check(stage.mkdir()) { "Tidak dapat membuat lokasi unduhan sementara." }
             try {
-                val fetched = fetchInto(location, item, stage)
-                skipped += fetched.skipped
-                val produced = fetched.produced
-                val target = if (fixed != null) {
-                    fixed.takeIf { !it.isDirectory }?.also { if (it.exists()) check(it.delete()) { "Tidak dapat mengganti ${it.name}." } }
-                        ?: error("Nama ${fixed.name} dipakai folder.")
-                } else {
-                    RemoteNames.unusedChild(dest, fetched.outName, folder = produced.isDirectory)
-                }
+                val payload = File(stage, "payload")
+                skipped += fetchDrive(source, location, item, payload)
+                val target = RemoteNames.unusedChild(dest, downloadName(item), folder = payload.isDirectory)
                 if (android.os.Build.VERSION.SDK_INT >= 26) {
-                    java.nio.file.Files.move(produced.toPath(), target.toPath())
+                    java.nio.file.Files.move(payload.toPath(), target.toPath())
                 } else {
                     // Reserve the name first so a regular file can never overwrite an existing download.
-                    if (produced.isDirectory) check(target.mkdir()) else check(target.createNewFile())
-                    if (!produced.renameTo(target)) {
+                    if (payload.isDirectory) check(target.mkdir()) else check(target.createNewFile())
+                    if (!payload.renameTo(target)) {
                         target.delete()
                         error("Tidak dapat menyimpan unduhan.")
                     }
@@ -521,25 +504,33 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
                 stage.deleteRecursively()
             }
         }
-        DownloadBatch(files, skipped, unchanged)
+        DownloadBatch(files, skipped)
     }
 
-    /** Sama bila berkas lokal sudah berisi versi GitHub yang sama. Tidak ada jaringan yang dipakai. */
-    private fun isUnchanged(target: File, item: RemoteEntry): Boolean {
-        if (!target.isFile) return false
-        return runCatching {
-            if (item.isFolder) ZipFile(target).use { it.comment == item.revision }
-            else GitBlobHash.of(target) == item.revision
-        }.getOrDefault(false)
-    }
-
-    private fun downloadDir(location: Location): File {
-        val base = Environment.getExternalStorageDirectory()
-        val dirs = when (val source = location.source) {
-            is Source.Drive -> listOf("google drive", source.email)
-            is Source.Github -> listOf("github")
+    /**
+     * Unduh seluruh isi cabang bawaan [repo] sebagai <repo>.zip di /storage/emulated/0/github/.
+     * Unduhan berikutnya menimpa berkas zip dengan nama yang sama.
+     */
+    suspend fun downloadRepoZip(repo: GithubRepoEntity): String = withContext(Dispatchers.IO) {
+        val token = app.repository.getGithubPat(repo.accountId)
+            ?: error("PAT tidak tersedia. Sambungkan ulang akun GitHub.")
+        val dest = File(Environment.getExternalStorageDirectory(), "github")
+        check(dest.isDirectory || dest.mkdirs()) { "Tidak dapat membuat ${dest.absolutePath}." }
+        val target = RemoteNames.safeChild(dest, RemoteNames.localName(repo.name) + ".zip")
+        val stage = RemoteNames.safeChild(dest, ".lotura-${UUID.randomUUID()}.zip")
+        try {
+            github.downloadRepoZip(token, repo.owner, repo.name, repo.defaultBranch, stage)
+            if (target.exists()) check(target.delete()) { "Tidak dapat mengganti ${target.name}." }
+            check(stage.renameTo(target)) { "Tidak dapat menyimpan unduhan." }
+        } finally {
+            stage.delete()
         }
-        return dirs.fold(base) { parent, name ->
+        "Disimpan ${target.name} ke ${dest.absolutePath}."
+    }
+
+    private fun downloadDir(source: Source.Drive): File {
+        val base = Environment.getExternalStorageDirectory()
+        return listOf("google drive", source.email).fold(base) { parent, name ->
             // Account label is grouping only, not an untrusted path component.
             val child = RemoteNames.safeChild(parent, RemoteNames.localName(name.trimStart('.').ifBlank { "_" }))
             check(child.isDirectory || child.mkdir()) { "Tidak dapat membuat ${child.absolutePath}." }
@@ -547,36 +538,16 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
         }
     }
 
-    private suspend fun fetchInto(location: Location, item: RemoteEntry, stage: File): Fetched {
-        val payload = File(stage, "payload")
-        return when (val source = location.source) {
-            is Source.Drive -> {
-                val token = app.resolveDriveToken(source.email)
-                check(driveEntries(token, location.ref).any { it == item }) { changed }
-                val skipped = copyTree(item, payload, { driveEntries(token, it.ref) }) { entry, file ->
-                    val export = DriveMimeTypes.exportSpecFor(entry.mime)
-                    if (export == null) drive.downloadFile(token, entry.ref, file)
-                    else drive.exportGoogleWorkspaceFile(token, entry.ref, export.exportMimeType, file)
-                }
-                Fetched(payload, skipped, downloadName(item))
-            }
-            is Source.Github -> with(git(source)) {
-                val skipped = copyTree(item, payload, { parent -> tree(parent.revision).map { it.remote(parent.ref) } }) { entry, file ->
-                    github.downloadBlobToFile(token, repo.owner, repo.name, entry.revision, file)
-                }
-                if (!item.isFolder) {
-                    Fetched(payload, skipped, downloadName(item))
-                } else {
-                    val archive = File(stage, "archive.zip")
-                    RemoteZip.zipDirectory(payload, RemoteNames.localName(item.name), archive, comment = item.revision)
-                    payload.deleteRecursively()
-                    Fetched(archive, skipped, "${item.name}.zip")
-                }
-            }
+    /** Menyalin [item] Drive ke [payload]. Mengembalikan jumlah item yang tidak mendukung unduhan. */
+    private suspend fun fetchDrive(source: Source.Drive, location: Location, item: RemoteEntry, payload: File): Int {
+        val token = app.resolveDriveToken(source.email)
+        check(driveEntries(token, location.ref).any { it == item }) { changed }
+        return copyTree(item, payload, { driveEntries(token, it.ref) }) { entry, file ->
+            val export = DriveMimeTypes.exportSpecFor(entry.mime)
+            if (export == null) drive.downloadFile(token, entry.ref, file)
+            else drive.exportGoogleWorkspaceFile(token, entry.ref, export.exportMimeType, file)
         }
     }
-
-    private data class Fetched(val produced: File, val skipped: Int, val outName: String)
 
     private suspend fun copyTree(
         entry: RemoteEntry,
