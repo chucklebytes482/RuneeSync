@@ -23,11 +23,13 @@ class ZipExtractTest {
         return file
     }
 
-    @Test fun `keeps nested structure and empty folders`() {
+    @Test fun `keeps nested structure, empty folders and hidden files`() {
         val archive = zip("ok.zip", mapOf(
             "README.md" to "hi",
             "src/app/Main.kt" to "fun main() {}",
             "empty/" to null,
+            ".gitignore" to "build/",
+            ".github/workflows/ci.yml" to "on: push",
         ))
         val dest = temp.newFolder("out")
 
@@ -35,25 +37,25 @@ class ZipExtractTest {
         assertEquals("hi", File(dest, "README.md").readText())
         assertEquals("fun main() {}", File(dest, "src/app/Main.kt").readText())
         assertTrue(File(dest, "empty").isDirectory)
+        assertEquals("build/", File(dest, ".gitignore").readText())
+        assertEquals("on: push", File(dest, ".github/workflows/ci.yml").readText())
     }
 
-    @Test fun `skips hidden, traversal and invalid entries`() {
+    @Test fun `skips traversal and invalid entries`() {
         val archive = zip("bad.zip", mapOf(
             "keep.txt" to "ok",
-            ".env" to "secret",
-            ".git/config" to "x",
             "../escape.txt" to "nope",
             "/abs.txt" to "nope",
-            "dir/.hidden" to "x",
-            "a\\b.txt" to "x",
+            "dir/../x.txt" to "nope",
+            "a\\b.txt" to "nope",
+            "dir/.hidden" to "kept",
         ))
         val dest = temp.newFolder("out2")
 
-        assertEquals(6, extractZipSafely(archive, dest))
+        assertEquals(4, extractZipSafely(archive, dest))
         assertEquals("ok", File(dest, "keep.txt").readText())
-        assertFalse(File(dest, ".env").exists())
-        assertFalse(File(dest, ".git").exists())
-        assertFalse(File(dest, "dir/.hidden").exists())
+        assertEquals("kept", File(dest, "dir/.hidden").readText())
         assertFalse(File(temp.root, "escape.txt").exists())
+        assertFalse(File(dest, "x.txt").exists())
     }
 }

@@ -14,6 +14,11 @@ internal object RemoteNames {
         visible(name) && name.none { it == '/' || it == '\\' || it.isISOControl() } &&
             name.toByteArray(Charsets.UTF_8).size <= 255
 
+    /** Nama dari zip boleh berawalan titik (misalnya .github), tetapi tidak boleh keluar dari folder tujuan. */
+    fun validArchiveName(name: String): Boolean =
+        name.isNotBlank() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it.isISOControl() } &&
+            name.toByteArray(Charsets.UTF_8).size <= 255
+
     fun localName(name: String): String {
         check(visible(name)) { "Berkas tersembunyi tidak dapat diunduh." }
         return name.trim().replace(invalidLocal, "_").trimEnd('.').ifBlank { "_" }

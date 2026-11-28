@@ -36,7 +36,7 @@ private fun safeTarget(root: File, entry: ZipEntry): File? {
     val name = entry.name
     if (name.startsWith('/') || name.startsWith('\\')) return null
     val parts = name.split('/').filter { it.isNotEmpty() }
-    if (parts.isEmpty() || parts.any { !RemoteNames.validNewName(it) }) return null
+    if (parts.isEmpty() || parts.any { !RemoteNames.validArchiveName(it) }) return null
     var file = root
     for (part in parts) file = File(file, part)
     if (!file.canonicalFile.path.startsWith(root.path + File.separator)) return null

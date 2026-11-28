@@ -15,7 +15,8 @@ internal data class GitUploadFile<T>(val path: String, val content: T?)
 
 internal suspend fun <T> scanUploadTrees(
     roots: List<UploadDocument<T>>,
-    children: (T) -> List<UploadDocument<T>>
+    children: (T) -> List<UploadDocument<T>>,
+    allowHidden: Boolean = false // Hanya untuk isi zip GitHub, agar unduhan bisa diunggah kembali utuh.
 ): UploadTree<T> {
     var skipped = 0
     val ancestors = mutableSetOf<T>()
@@ -23,11 +24,13 @@ internal suspend fun <T> scanUploadTrees(
         val seen = mutableSetOf<String>()
         return documents.mapNotNull { doc ->
             coroutineContext.ensureActive()
-            if (skipHidden && doc.name.trimStart().startsWith('.')) {
+            if (skipHidden && !allowHidden && doc.name.trimStart().startsWith('.')) {
                 skipped++ // Do not read or descend into hidden folders.
                 return@mapNotNull null
             }
-            require(RemoteNames.validNewName(doc.name)) { "Pilihan berisi nama tersembunyi atau tidak valid." }
+            require(if (allowHidden) RemoteNames.validArchiveName(doc.name) else RemoteNames.validNewName(doc.name)) {
+                "Pilihan berisi nama tersembunyi atau tidak valid."
+            }
             require(seen.add(doc.name)) { "Ada nama ganda dalam folder yang sama: ${doc.name}." }
             if (!doc.isFolder) UploadItem.File(doc.name, doc.content)
             else {

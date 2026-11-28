@@ -126,17 +126,19 @@ class GithubApiClient(
             entries to root.optBoolean("truncated")
         }
 
-    /** Arsip zip seluruh isi cabang [ref]. GitHub mengalihkan ke host unduhan; OkHttp tidak mengirim Authorization ke host lain. */
-    suspend fun downloadRepoZip(pat: String, owner: String, repo: String, ref: String, destFile: File) =
+    /**
+     * Buka zipball cabang [ref] dan serahkan alirannya ke [read]. Tidak ada berkas perantara di sini.
+     * GitHub mengalihkan ke host unduhan; OkHttp tidak mengirim Authorization ke host lain.
+     */
+    suspend fun <T> openRepoZip(pat: String, owner: String, repo: String, ref: String, read: (java.io.InputStream) -> T): T =
         withContext(Dispatchers.IO) {
             val encodedRef = ref.split('/').joinToString("/") { urlEnc(it) }
             val req = baseRequest(pat, "$BASE_URL/repos/$owner/$repo/zipball/$encodedRef").build()
             httpClient.newCall(req).execute().use { response ->
                 check(response.isSuccessful) { "Gagal unduh ZIP GitHub (${response.code})." }
                 val body = checkNotNull(response.body) { "Respons unduhan GitHub kosong." }
-                body.byteStream().use { input -> destFile.outputStream().use { input.copyTo(it) } }
+                body.byteStream().use(read)
             }
-            Unit
         }
 
     /** Isi teks blob [blobSha]. Galat bila lebih dari [MAX_EDITABLE_TEXT_BYTES]. */

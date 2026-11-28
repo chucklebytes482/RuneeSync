@@ -201,7 +201,7 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
             val skipped = extractZipSafely(archive, dir)
             val roots = dir.listFiles().orEmpty().map { UploadDocument(it.name, Uri.fromFile(it), it.isDirectory) }
             require(roots.isNotEmpty()) { "ZIP tidak berisi file yang bisa diunggah." }
-            val tree = scanUploadTrees(roots, picker::children)
+            val tree = scanUploadTrees(roots, picker::children, allowHidden = true)
             upload(location, UploadTree(tree.items, tree.skipped + skipped), UploadMode.ADD)
         } finally {
             archive.delete()
@@ -538,15 +538,13 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
         val dest = File(Environment.getExternalStorageDirectory(), "github")
         check(dest.isDirectory || dest.mkdirs()) { "Tidak dapat membuat ${dest.absolutePath}." }
         val target = RemoteNames.safeChild(dest, RemoteNames.localName("${repo.owner}_${repo.name}") + ".zip")
-        val download = RemoteNames.safeChild(dest, ".lotura-${UUID.randomUUID()}.zip")
+        // Satu berkas sementara: zipball dibaca sebagai aliran dan langsung ditulis ulang tanpa lapisan pembungkus.
         val stage = RemoteNames.safeChild(dest, ".lotura-${UUID.randomUUID()}.zip")
         try {
-            github.downloadRepoZip(token, repo.owner, repo.name, repo.defaultBranch, download)
-            stripWrapperFolder(download, stage)
+            github.openRepoZip(token, repo.owner, repo.name, repo.defaultBranch) { input -> writeRepoZip(input, stage) }
             if (target.exists()) check(target.delete()) { "Tidak dapat mengganti ${target.name}." }
             check(stage.renameTo(target)) { "Tidak dapat menyimpan unduhan." }
         } finally {
-            download.delete()
             stage.delete()
         }
         "Disimpan ${target.name} ke ${dest.absolutePath}."
