@@ -74,7 +74,7 @@ internal data class BrowserState(
     val movePicker: MovePicker? = null
 )
 
-/** Editor .md GitHub. [original] null selama memuat. [item].revision adalah sha blob dasar untuk simpan. */
+/** Editor .md/.json GitHub. [original] null selama memuat. [item].revision adalah sha blob dasar untuk simpan. */
 internal data class MarkdownEditor(
     val location: Location,
     val item: RemoteEntry,
@@ -442,7 +442,7 @@ internal class RemoteViewModel(application: Application) : AndroidViewModel(appl
         val state = _uiState.value
         val location = state.location ?: return
         if (location.source !is Source.Github || !state.ready || state.busy || pickerTarget != null || state.editor != null) return
-        if (item.kind != RemoteEntry.Kind.FILE || !RemoteNames.markdown(item.name) || item !in state.entries) return
+        if (item.kind != RemoteEntry.Kind.FILE || !RemoteNames.openable(item.name) || item !in state.entries) return
         _uiState.update { it.copy(editor = MarkdownEditor(location, item)) }
         viewModelScope.launch {
             try {

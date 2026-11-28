@@ -474,20 +474,20 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
         }
     }
 
-    /** Teks berkas .md dari GitHub. Revisi berkas = sha blob yang dibaca. */
+    /** Teks berkas .md atau .json dari GitHub. Revisi berkas = sha blob yang dibaca. */
     suspend fun readMarkdown(location: Location, item: RemoteEntry): String {
         val source = location.source as? Source.Github ?: error("Editor hanya untuk GitHub.")
-        check(item.kind == RemoteEntry.Kind.FILE && RemoteNames.markdown(item.name))
+        check(item.kind == RemoteEntry.Kind.FILE && RemoteNames.openable(item.name))
         return with(git(source)) { github.getBlobText(token, repo.owner, repo.name, item.revision) }
     }
 
     /**
-     * Simpan teks .md dalam satu commit. Gagal bila berkas sudah berubah sejak [baseSha] dibaca.
+     * Simpan teks .md/.json dalam satu commit. Gagal bila berkas sudah berubah sejak [baseSha] dibaca.
      * Mengembalikan sha blob baru, yang menjadi revisi berikutnya.
      */
     suspend fun saveMarkdown(location: Location, item: RemoteEntry, baseSha: String, text: String): String {
         val source = location.source as? Source.Github ?: error("Editor hanya untuk GitHub.")
-        check(location.writable && item.kind == RemoteEntry.Kind.FILE && RemoteNames.markdown(item.name))
+        check(location.writable && item.kind == RemoteEntry.Kind.FILE && RemoteNames.openable(item.name))
         return with(git(source)) {
             val snapshot = folder(location)
             val entry = snapshot.entries.firstOrNull { it.name == item.name && it.type == "blob" } ?: error(changed)

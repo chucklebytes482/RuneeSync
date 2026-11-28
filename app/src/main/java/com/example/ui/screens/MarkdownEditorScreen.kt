@@ -16,17 +16,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.remote.MindmapJson
+import com.example.remote.RemoteNames
 import com.example.ui.MarkdownEditor
 import com.example.ui.RemoteViewModel
 
 /**
- * Editor .md di GitHub. Perubahan dikumpulkan di draft dan baru dikirim sebagai satu commit saat "Selesai".
+ * Editor .md dan .json di GitHub. JSON mindmap tampil sebagai peta di mode baca, dengan pilihan "Teks".
+ * Perubahan dikumpulkan di draft dan baru dikirim sebagai satu commit saat "Selesai".
  * "Batal" atau kembali dengan perubahan yang belum dikirim meminta konfirmasi lalu membuang draft.
  */
 @Composable
 internal fun MarkdownEditorScreen(modifier: Modifier, editor: MarkdownEditor, viewModel: RemoteViewModel) {
     // null: tanpa dialog. true: buang lalu keluar dari editor. false: buang lalu tetap di mode baca.
     var confirmLeave by remember(editor.item.ref) { mutableStateOf<Boolean?>(null) }
+
+    // Hanya .json yang dikenali sebagai mindmap. JSON lain tetap tampil sebagai teks.
+    val mindmap = remember(editor.original, editor.item.name) {
+        editor.original?.takeIf { RemoteNames.json(editor.item.name) }?.let(MindmapJson::parse)
+    }
+    var showText by remember(editor.item.ref) { mutableStateOf(false) }
 
     fun leaveEditor() {
         if (editor.saving) return
@@ -67,9 +76,16 @@ internal fun MarkdownEditorScreen(modifier: Modifier, editor: MarkdownEditor, vi
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).testTag("markdown_draft")
             )
-            else -> SelectionContainer(Modifier.weight(1f).fillMaxWidth()) {
-                Text(editor.original.orEmpty(), style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp))
+            mindmap != null && !showText -> {
+                MindmapModeBar(showText = false, onChange = { showText = it })
+                MindmapView(Modifier.weight(1f).fillMaxWidth(), mindmap)
+            }
+            else -> {
+                if (mindmap != null) MindmapModeBar(showText = true, onChange = { showText = it })
+                SelectionContainer(Modifier.weight(1f).fillMaxWidth()) {
+                    Text(editor.original.orEmpty(), style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp))
+                }
             }
         }
 
@@ -103,5 +119,15 @@ internal fun MarkdownEditorScreen(modifier: Modifier, editor: MarkdownEditor, vi
                 }) { Text("Buang", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmLeave = null }) { Text("Lanjut edit") } })
+    }
+}
+
+@Composable
+private fun MindmapModeBar(showText: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = !showText, onClick = { onChange(false) }, label = { Text("Peta") },
+            modifier = Modifier.testTag("mindmap_mode_map"))
+        FilterChip(selected = showText, onClick = { onChange(true) }, label = { Text("Teks") },
+            modifier = Modifier.testTag("mindmap_mode_text"))
     }
 }

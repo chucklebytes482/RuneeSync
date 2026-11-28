@@ -17,6 +17,7 @@ Aplikasi Android untuk menjelajahi dan mengelola berkas di Google Drive dan repo
   - `Lotura: Hapus N item`
   Untuk satu item, hapus dan pindah memakai pola yang sama.
 - Editor `.md` di GitHub: perubahan dikumpulkan di draft. Commit hanya dibuat saat "Selesai". "Batal" atau kembali dengan perubahan membuang draft setelah konfirmasi.
+- File `.json` di GitHub dibuka di layar yang sama dengan editor `.md`. Jika isinya mindmap (`t` judul, `c` anak, `src` penanda; atau dokumen dengan kunci `map`), mode baca tampil sebagai pohon yang bisa dibuka-tutup, dengan pilihan "Teks" untuk isi mentah. JSON lain tampil sebagai teks. Edit dan commit memakai alur `.md`.
 - Tujuan pindah dipilih lewat dialog pemilih folder di repositori yang sama. Root repositori bisa dipilih.
 
 ## Build dan tes

@@ -37,4 +37,9 @@ class RemoteNamesTest {
         assertTrue(File(parent, "project.v1").mkdir())
         assertEquals("project.v1 (2)", RemoteNames.unusedChild(parent, "project.v1", true).name)
     }
+
+    @Test fun `markdown and json open in the editor while other files do not`() {
+        listOf("README.md", "a.MD", "panduan-v1.json", "Data.JSON").forEach { assertTrue(it, RemoteNames.openable(it)) }
+        listOf("foto.png", "a.jsonl", "json", "catatan.txt", "a.json.bak").forEach { assertFalse(it, RemoteNames.openable(it)) }
+    }
 }

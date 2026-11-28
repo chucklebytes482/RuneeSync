@@ -10,6 +10,11 @@ internal object RemoteNames {
 
     fun markdown(name: String): Boolean = name.endsWith(".md", ignoreCase = true)
 
+    fun json(name: String): Boolean = name.endsWith(".json", ignoreCase = true)
+
+    /** Berkas teks yang bisa dibuka di editor GitHub: .md dan .json (json mindmap tampil sebagai peta). */
+    fun openable(name: String): Boolean = markdown(name) || json(name)
+
     fun validNewName(name: String): Boolean =
         visible(name) && name.none { it == '/' || it == '\\' || it.isISOControl() } &&
             name.toByteArray(Charsets.UTF_8).size <= 255
