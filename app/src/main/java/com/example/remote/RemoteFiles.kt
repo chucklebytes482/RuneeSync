@@ -557,11 +557,13 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
     }
 
     /**
-     * Zipball GitHub membungkus semua isi dalam satu folder (owner-repo-sha/). Salin ke [out] tanpa lapisan itu.
+     * Zipball GitHub membungkus semua isi dalam satu folder (owner-repo-sha/). Salin aliran [input] ke [out]
+     * tanpa lapisan itu. Semua entri, termasuk berkas tersembunyi, ikut disalin.
      */
-    private fun stripWrapperFolder(input: File, out: File) {
-        java.util.zip.ZipInputStream(input.inputStream().buffered()).use { zin ->
+    private fun writeRepoZip(input: java.io.InputStream, out: File) {
+        java.util.zip.ZipInputStream(input.buffered()).use { zin ->
             java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { zout ->
+                zout.setLevel(java.util.zip.Deflater.BEST_SPEED)
                 while (true) {
                     val entry = zin.nextEntry ?: break
                     val inner = entry.name.substringAfter('/', missingDelimiterValue = "")
