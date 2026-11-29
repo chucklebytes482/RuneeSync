@@ -79,4 +79,66 @@ class MindmapJsonTest {
         val map = MindmapJson.parse("""{"t":"akar","c":[$leaves]}""")
         assertTrue(map == null || map.root.children.size < 20_001)
     }
+
+    @Test fun `serialize keeps document keys and unchanged nodes`() {
+        val map = MindmapJson.parse(doc)!!
+        val again = MindmapJson.parse(MindmapJson.serialize(map))!!
+        assertEquals("mindmap-panduan", again.document.optString("name"))
+        assertEquals(1, again.document.optInt("v"))
+        assertEquals(listOf("Baca Kerja dulu", "Sumber menang"), again.rules)
+        assertEquals("Ringkasan", again.about)
+        assertEquals(MindmapJson.rows(map.root, emptySet()).map { it.node.title },
+            MindmapJson.rows(again.root, emptySet()).map { it.node.title })
+        assertEquals("00", again.root.children[0].src)
+    }
+
+    @Test fun `rename changes only the chosen node`() {
+        val map = MindmapJson.parse(doc)!!
+        val out = MindmapJson.parse(MindmapJson.serialize(MindmapJson.rename(map, "0.1", "Penamaan file")))!!
+        assertEquals("Penamaan file", out.root.children[1].title)
+        assertEquals("Kerja", out.root.children[0].title)
+        assertEquals("01", out.root.children[1].src)
+        assertEquals(listOf("a", "b"), out.root.children[1].children.map { it.title })
+    }
+
+    @Test fun `add child and remove branch work on nested paths`() {
+        val map = MindmapJson.parse(doc)!!
+        val added = MindmapJson.addChild(map, "0.0", "Anak baru")
+        assertEquals(listOf("Sederhana", "Push", "Anak baru"), added.root.children[0].children.map { it.title })
+        // Anak lama tetap utuh: "Sederhana" tetap string, "Push" tetap objek dengan anaknya.
+        val reparsed = MindmapJson.parse(MindmapJson.serialize(added))!!
+        assertEquals("Anak baru", MindmapJson.nodeAt(reparsed.root, "0.0.2")!!.title)
+        assertEquals("Sederhana", MindmapJson.nodeAt(reparsed.root, "0.0.0")!!.title)
+        assertEquals("Tanpa kata push: tidak push", MindmapJson.nodeAt(reparsed.root, "0.0.1.0")!!.title)
+
+        val removed = MindmapJson.remove(map, "0.1")
+        assertEquals(listOf("Kerja", "Daun akar"), removed.root.children.map { it.title })
+        assertEquals(map, MindmapJson.remove(map, "0"))
+    }
+
+    @Test fun `leaf string becomes branch after adding a child`() {
+        val map = MindmapJson.parse(doc)!!
+        val out = MindmapJson.serialize(MindmapJson.addChild(map, "0.2", "Baru"))
+        val reparsed = MindmapJson.parse(out)!!
+        assertEquals(listOf("Baru"), reparsed.root.children[2].children.map { it.title })
+        assertEquals("Daun akar", reparsed.root.children[2].title)
+    }
+
+    @Test fun `display text strips markdown markers per line and keeps the stored title`() {
+        assertEquals("Biasa", MindmapJson.displayText("Biasa"))
+        assertEquals("Butir", MindmapJson.displayText("- Butir"))
+        assertEquals("Nomor", MindmapJson.displayText("2. Nomor"))
+        assertEquals("☐ Belum", MindmapJson.displayText("[ ] Belum"))
+        assertEquals("☑ Sudah", MindmapJson.displayText("[x] Sudah"))
+        assertEquals("tebal dan kode", MindmapJson.displayText("**tebal** dan `kode`"))
+        assertEquals("satu\ndua", MindmapJson.displayText("- satu\n- dua"))
+    }
+
+    @Test fun `multi line title survives serialize and parse`() {
+        val map = MindmapJson.parse(doc)!!
+        val edited = MindmapJson.rename(map, "0.0.0", "baris satu\nbaris dua")
+        val reparsed = MindmapJson.parse(MindmapJson.serialize(edited))!!
+        assertEquals("baris satu\nbaris dua", MindmapJson.nodeAt(reparsed.root, "0.0.0")!!.title)
+    }
 }
+

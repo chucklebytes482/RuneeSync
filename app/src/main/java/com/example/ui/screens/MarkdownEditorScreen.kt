@@ -22,7 +22,7 @@ import com.example.ui.MarkdownEditor
 import com.example.ui.RemoteViewModel
 
 /**
- * Editor .md dan .json di GitHub. JSON mindmap tampil sebagai peta di mode baca, dengan pilihan "Teks".
+ * Editor .md dan .json di GitHub. JSON mindmap tampil sebagai peta. Ikon ubah membuka peta yang bisa diedit per simpul.
  * Perubahan dikumpulkan di draft dan baru dikirim sebagai satu commit saat "Selesai".
  * "Batal" atau kembali dengan perubahan yang belum dikirim meminta konfirmasi lalu membuang draft.
  */
@@ -35,7 +35,8 @@ internal fun MarkdownEditorScreen(modifier: Modifier, editor: MarkdownEditor, vi
     val mindmap = remember(editor.original, editor.item.name) {
         editor.original?.takeIf { RemoteNames.json(editor.item.name) }?.let(MindmapJson::parse)
     }
-    var showText by remember(editor.item.ref) { mutableStateOf(false) }
+    // Peta yang sedang diedit. Setiap perubahan ditulis ulang ke draft sebagai JSON.
+    var editMap by remember(editor.item.ref, editor.editing) { mutableStateOf(mindmap) }
 
     fun leaveEditor() {
         if (editor.saving) return
@@ -69,19 +70,24 @@ internal fun MarkdownEditorScreen(modifier: Modifier, editor: MarkdownEditor, vi
                 Text("Memuat…", modifier = Modifier.padding(top = 12.dp))
             }
             !editor.loaded -> Unit
-            editor.editing -> OutlinedTextField(
+            editor.editing && mindmap == null -> OutlinedTextField(
                 value = editor.draft,
                 onValueChange = viewModel::updateMarkdownDraft,
                 enabled = !editor.saving,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).testTag("markdown_draft")
             )
-            mindmap != null && !showText -> {
-                MindmapModeBar(showText = false, onChange = { showText = it })
-                MindmapView(Modifier.weight(1f).fillMaxWidth(), mindmap)
+            mindmap != null -> key(editor.item.ref) {
+                MindmapView(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    mindmap = if (editor.editing) editMap ?: mindmap else mindmap,
+                    onChange = if (editor.editing) { map ->
+                        editMap = map
+                        viewModel.updateMarkdownDraft(MindmapJson.serialize(map))
+                    } else null
+                )
             }
             else -> {
-                if (mindmap != null) MindmapModeBar(showText = true, onChange = { showText = it })
                 SelectionContainer(Modifier.weight(1f).fillMaxWidth()) {
                     Text(editor.original.orEmpty(), style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp))
@@ -119,15 +125,5 @@ internal fun MarkdownEditorScreen(modifier: Modifier, editor: MarkdownEditor, vi
                 }) { Text("Buang", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmLeave = null }) { Text("Lanjut edit") } })
-    }
-}
-
-@Composable
-private fun MindmapModeBar(showText: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = !showText, onClick = { onChange(false) }, label = { Text("Peta") },
-            modifier = Modifier.testTag("mindmap_mode_map"))
-        FilterChip(selected = showText, onClick = { onChange(true) }, label = { Text("Teks") },
-            modifier = Modifier.testTag("mindmap_mode_text"))
     }
 }
