@@ -209,6 +209,15 @@ internal class RemoteViewModel(application: Application) : AndroidViewModel(appl
     /** Kembali ke daftar akun (Drive dan GitHub), langsung dari folder mana pun. */
     fun goHome() = navigate(null)
 
+    /** Muat ulang folder yang sedang dibuka dari server. Dipakai tombol segarkan. */
+    fun refreshCurrent() {
+        val state = _uiState.value
+        val location = state.location ?: return
+        if (state.busy || pickerTarget != null || state.editor != null || state.preview != null) return
+        listCache.remove(location)
+        runBusy(location, refresh = true, navigation = true) { null }
+    }
+
     private fun navigate(location: Location?) {
         if (_uiState.value.busy || pickerTarget != null) return
         val cached = location?.let { listCache[it] }
@@ -480,6 +489,23 @@ internal class RemoteViewModel(application: Application) : AndroidViewModel(appl
         val location = state.location ?: return
         if (location.source !is Source.Github || !state.ready || state.busy || pickerTarget != null || state.editor != null || state.preview != null) return
         if (item.kind != RemoteEntry.Kind.FILE || !RemoteNames.previewable(item.name) || item !in state.entries) return
+        loadImage(location, item)
+    }
+
+    /** Pindah ke gambar sebelum ([delta] -1) atau sesudah ([delta] 1) di folder yang sama. Tanpa putar balik. */
+    fun openNeighborImage(delta: Int) {
+        val state = _uiState.value
+        val location = state.location ?: return
+        val current = state.preview?.item ?: return
+        if (state.busy || pickerTarget != null || state.editor != null) return
+        val images = state.entries.filter { it.kind == RemoteEntry.Kind.FILE && RemoteNames.previewable(it.name) }
+        val index = images.indexOfFirst { it.ref == current.ref }
+        if (index < 0) return
+        val next = images.getOrNull(index + delta) ?: return
+        loadImage(location, next)
+    }
+
+    private fun loadImage(location: Location, item: RemoteEntry) {
         _uiState.update { it.copy(preview = ImagePreview(location, item)) }
         viewModelScope.launch {
             try {

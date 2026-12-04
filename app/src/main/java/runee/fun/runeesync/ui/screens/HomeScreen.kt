@@ -36,6 +36,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +89,16 @@ internal fun HomeScreen(
     val location = state.location
     val editor = state.editor
     val preview = state.preview
+    // Izin "Akses semua file" bisa diberikan lewat Pengaturan. Cek ulang tiap kali layar kembali aktif.
+    var allFiles by remember { mutableStateOf(hasAllFilesAccess()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allFiles = hasAllFilesAccess()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     if (location != null && preview != null) {
         ImagePreviewScreen(modifier, preview, state.busy, viewModel, onDownload)
         return
@@ -102,8 +118,9 @@ internal fun HomeScreen(
     val mirrorJobs by viewModel.mirrorJobs.collectAsState()
     val driveAccount = driveAccounts.firstOrNull()
     val jobsByPath = mirrorJobs.filter { it.email == driveAccount?.email }.associateBy { it.treeUri }
-    LaunchedEffect(driveAccount?.email) {
-        if (driveAccount != null && state.device == null) viewModel.openDevice(DeviceTarget(driveAccount.email, driveAccount.email))
+    // Muat ulang saat izin baru terdeteksi, supaya daftar folder perangkat langsung terbaca tanpa tombol manual.
+    LaunchedEffect(driveAccount?.email, allFiles) {
+        if (driveAccount != null && (state.device == null || allFiles)) viewModel.openDevice(DeviceTarget(driveAccount.email, driveAccount.email))
     }
     val collapsed by viewModel.collapsedAccounts.collectAsState()
     Column(modifier.fillMaxSize()) {
@@ -141,7 +158,7 @@ internal fun HomeScreen(
                     state.driveAuthError?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
                     item { GuideWebCard() }
                     state.device?.takeIf { driveAccount != null }?.let { device ->
-                        deviceSection(device, hasAllFilesAccess(), jobsByPath,
+                        deviceSection(device, allFiles, jobsByPath,
                             onSyncNow = viewModel::syncDeviceFolderNow,
                             onToggleSchedule = viewModel::setDeviceSchedule)
                     }
@@ -291,6 +308,9 @@ private fun BrowserScreen(
                 }
                 Text(location.title, style = MaterialTheme.typography.titleLarge, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                IconButton(onClick = viewModel::refreshCurrent, enabled = !state.busy, modifier = Modifier.testTag("refresh_button")) {
+                    Icon(Icons.Default.Refresh, stringResource(R.string.refresh_folder))
+                }
                 IconButton(onClick = viewModel::goHome, enabled = !state.busy, modifier = Modifier.testTag("home_button")) {
                     Icon(Icons.Default.Home, stringResource(R.string.home_desc))
                 }
@@ -376,7 +396,14 @@ private fun BrowserScreen(
                                 RemoteEntry.Kind.UNSUPPORTED -> Icons.Default.Description to stringResource(R.string.kind_unsupported)
                             }
                             Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary)
-                            Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                entry.modifiedMillis?.takeIf { isGithub }?.let { millis ->
+                                    Text(formatEntryTime(millis), style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.testTag("entry_time_${entry.ref}"))
+                                }
+                            }
                         }
                         if (location.source is Source.Github) {
                             IconButton(onClick = {
@@ -565,5 +592,8 @@ private fun copyGithubUrl(context: Context, url: String) {
 }
 
 /** Akses semua berkas hanya ada di API 30+. Di bawah itu dianggap tidak ada. */
+private fun formatEntryTime(millis: Long): String =
+    SimpleDateFormat("d MMM yyyy HH:mm", Locale.getDefault()).format(Date(millis))
+
 private fun hasAllFilesAccess(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()

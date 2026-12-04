@@ -30,6 +30,7 @@ class GithubApiClient(
     companion object {
         private const val BASE_URL = "https://api.github.com"
         private const val API_VERSION = "2022-11-28"
+        private const val LAST_COMMIT_BATCH = 40
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
         private const val MAX_REPO_PAGES = 20
         const val MAX_GITHUB_FILE_BYTES = 45L * 1024L * 1024L // Safe limit below 50 MB warning / 100 MB hard cap
@@ -130,6 +131,44 @@ class GithubApiClient(
             }
             entries to root.optBoolean("truncated")
         }
+
+    /**
+     * Waktu commit terakhir untuk tiap jalur di [paths] pada cabang [branch], dalam milidetik. Satu permintaan GraphQL
+     * per 40 jalur (alias `history(first: 1, path:)`). Jalur tanpa riwayat tidak ada di hasil.
+     */
+    suspend fun lastCommitMillis(pat: String, owner: String, repo: String, branch: String, paths: List<String>): Map<String, Long> =
+        withContext(Dispatchers.IO) {
+            val result = HashMap<String, Long>(paths.size)
+            for (chunk in paths.chunked(LAST_COMMIT_BATCH)) {
+                val fields = chunk.mapIndexed { i, path ->
+                    "p$i: history(first: 1, path: ${gqlString(path)}) { nodes { committedDate } }"
+                }.joinToString(" ")
+                val query = "query { repository(owner: ${gqlString(owner)}, name: ${gqlString(repo)}) " +
+                    "{ ref(qualifiedName: ${gqlString("refs/heads/$branch")}) { target { ... on Commit { $fields } } } } }"
+                val body = JSONObject().put("query", query).toString()
+                val req = baseRequest(pat, "$BASE_URL/graphql").post(body.toRequestBody(JSON_MEDIA)).build()
+                val root = JSONObject(executeString(req))
+                val target = root.optJSONObject("data")?.optJSONObject("repository")
+                    ?.optJSONObject("ref")?.optJSONObject("target")
+                    ?: throw IllegalStateException("Tanggal commit GitHub tidak bisa dibaca.")
+                chunk.forEachIndexed { i, path ->
+                    val nodes = target.optJSONObject("p$i")?.optJSONArray("nodes")
+                    val date = nodes?.optJSONObject(0)?.optString("committedDate", "").orEmpty()
+                    if (date.isNotEmpty()) result[path] = runee.`fun`.runeesync.drive.DriveJsonParser.parseRfc3339Millis(date)
+                }
+            }
+            result
+        }
+
+    private fun gqlString(value: String): String = buildString {
+        append('"')
+        for (c in value) when (c) {
+            '"' -> append("\\\"")
+            '\\' -> append("\\\\")
+            else -> append(c)
+        }
+        append('"')
+    }
 
     /**
      * Buka zipball cabang [ref] dan serahkan alirannya ke [read]. Tidak ada berkas perantara di sini.

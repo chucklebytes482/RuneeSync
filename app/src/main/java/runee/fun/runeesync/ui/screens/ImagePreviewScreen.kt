@@ -6,7 +6,10 @@ import androidx.compose.ui.res.stringResource
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -20,10 +23,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import androidx.compose.ui.viewinterop.AndroidView
 import android.webkit.WebView
 import android.webkit.WebSettings
@@ -96,9 +101,31 @@ internal fun ImagePreviewScreen(
                 val image = remember(bitmap) { bitmap.asImageBitmap() }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()
                     .pointerInput(preview.item.ref) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            scale = (scale * zoom).coerceIn(1f, 5f)
-                            offset = if (scale > 1f) offset + pan else Offset.Zero
+                        // Cubit mengubah zoom. Geser horizontal saat belum diperbesar pindah ke gambar sebelah/berikutnya.
+                        val swipeThreshold = 96.dp.toPx()
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var dragX = 0f
+                            var multiTouch = false
+                            var zoomedDuring = false
+                            do {
+                                val event = awaitPointerEvent()
+                                val pointers = event.changes.count { it.pressed }
+                                if (pointers > 1) multiTouch = true
+                                if (pointers > 1 || scale > 1f) {
+                                    val zoom = event.calculateZoom()
+                                    val pan = event.calculatePan()
+                                    scale = (scale * zoom).coerceIn(1f, 5f)
+                                    offset = if (scale > 1f) offset + pan else Offset.Zero
+                                    if (scale > 1f) zoomedDuring = true
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                } else {
+                                    dragX += event.calculatePan().x
+                                }
+                            } while (event.changes.any { it.pressed })
+                            if (!multiTouch && !zoomedDuring && scale == 1f && abs(dragX) > swipeThreshold) {
+                                viewModel.openNeighborImage(if (dragX < 0f) 1 else -1)
+                            }
                         }
                     }, contentAlignment = Alignment.Center) {
                     Image(

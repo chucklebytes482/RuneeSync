@@ -212,4 +212,5 @@
     <string name="err_temp_folder">Tidak dapat membuat folder sementara.</string>
     <string name="clip_label_github_url">URL GitHub</string>
     <string name="pat_label">Personal Access Token</string>
+    <string name="refresh_folder">Segarkan folder</string>
 </resources>

@@ -52,7 +52,9 @@ internal data class RemoteEntry(
     val ref: String,
     val revision: String,
     val kind: Kind,
-    val mime: String = ""
+    val mime: String = "",
+    /** Waktu terakhir berubah (Drive: modifiedTime; GitHub: commit terakhir yang menyentuh jalur). Null bila tidak diketahui. */
+    val modifiedMillis: Long? = null
 ) {
     enum class Kind { FOLDER, FILE, LINK, UNSUPPORTED }
     val isFolder get() = kind == Kind.FOLDER
@@ -78,9 +80,11 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
             val folder = git.folder(location)
             // Folder hanya tampil jika di dalamnya (rekursif) ada file yang lolos filter. Bila daftar terpotong, semua folder tampil.
             val matching = folder.sha?.let { git.matchingFolders(it) }
-            folder.entries.map { it.remote(location.ref) }.filter { entry ->
+            val visible = folder.entries.map { it.remote(location.ref) }.filter { entry ->
                 if (entry.isFolder) matching == null || entry.name in matching else GithubFileFilter.allows(entry.name)
             }
+            val dates = git.lastCommitMillis(visible.map { it.ref })
+            visible.map { it.copy(modifiedMillis = dates[it.ref]) }
         }
     }.filter { RemoteNames.visible(it.name) }
         .sortedWith(compareByDescending<RemoteEntry> { it.isFolder }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
@@ -697,7 +701,8 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
                 else -> RemoteEntry.Kind.FILE
             }
             // Use the actual entry ID, never the shortcut target, for delete.
-            RemoteEntry(entry.name, entry.id, entry.id, kind, entry.mimeType)
+            RemoteEntry(entry.name, entry.id, entry.id, kind, entry.mimeType,
+                modifiedMillis = entry.modifiedTimeMillis.takeIf { it > 0L })
         }
 
     private fun GithubTreeEntry.remote(parent: String): RemoteEntry = RemoteEntry(name, childPath(parent, name), sha,
@@ -710,6 +715,14 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
     private data class GitFolder(val head: String?, val root: String?, val entries: List<GithubTreeEntry>, val sha: String? = null)
     private inner class Git(val token: String, val repo: GithubRepoEntity) {
         suspend fun tree(sha: String) = github.listTree(token, repo.owner, repo.name, sha)
+        /** Waktu commit terakhir per jalur. Gagal memuat tanggal tidak menggagalkan daftar; tanggal dikosongkan saja. */
+        suspend fun lastCommitMillis(paths: List<String>): Map<String, Long> = try {
+            if (paths.isEmpty()) emptyMap() else github.lastCommitMillis(token, repo.owner, repo.name, repo.defaultBranch, paths)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyMap()
+        }
         suspend fun folder(location: Location): GitFolder {
             val (head, root) = try {
                 github.getBranchHeadCommit(token, repo.owner, repo.name, repo.defaultBranch)
