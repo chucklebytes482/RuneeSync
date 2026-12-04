@@ -32,7 +32,7 @@
     <string name="upload_file">Upload files</string>
     <string name="upload_folder">Upload folder</string>
     <string name="upload_zip">Upload ZIP</string>
-    <string name="copy_folder_url">Copy this folder’s URL</string>
+    <string name="copy_folder_path">Copy this folder’s path</string>
     <string name="search_folder">Search this folder</string>
     <string name="folder_empty">This folder is empty.</string>
     <string name="no_results">No results.</string>
@@ -41,7 +41,7 @@
     <string name="kind_file">File</string>
     <string name="kind_shortcut">Shortcut</string>
     <string name="kind_unsupported">File without a download format</string>
-    <string name="copy_url_named">Copy URL of %1$s</string>
+    <string name="copy_path_named">Copy path of %1$s</string>
     <string name="download_named">Download %1$s</string>
     <string name="delete_named">Delete %1$s</string>
     <string name="rename_action">Rename</string>
@@ -76,7 +76,7 @@
     <string name="disable_schedule_named">Turn off schedule for %1$s</string>
     <string name="enable_schedule_named">Turn on schedule for %1$s</string>
     <string name="sync_now_named">Sync %1$s now</string>
-    <string name="url_copied">URL copied</string>
+    <string name="path_copied">Path copied</string>
     <string name="edit_named">Edit %1$s</string>
     <string name="loading">Loading…</string>
     <string name="discard_title">Discard changes?</string>

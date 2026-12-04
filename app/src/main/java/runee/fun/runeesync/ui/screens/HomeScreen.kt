@@ -16,7 +16,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import runee.`fun`.runeesync.remote.GithubLinks
 import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
@@ -349,9 +348,9 @@ private fun BrowserScreen(
                 modifier = Modifier.weight(1f).padding(vertical = 4.dp))
             if (location.source is Source.Github) {
                 IconButton(onClick = {
-                    copyGithubUrl(context, GithubLinks.url(location.source.repo, location.ref, true))
-                }, modifier = Modifier.testTag("copy_url_current")) {
-                    Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_folder_url))
+                    copyGithubPath(context, location.ref)
+                }, modifier = Modifier.testTag("copy_path_current")) {
+                    Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_folder_path))
                 }
             }
         }
@@ -407,9 +406,9 @@ private fun BrowserScreen(
                         }
                         if (location.source is Source.Github) {
                             IconButton(onClick = {
-                                copyGithubUrl(context, GithubLinks.url(location.source.repo, entry.ref, entry.isFolder))
-                            }, modifier = Modifier.testTag("copy_url_${entry.ref}")) {
-                                Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_url_named, entry.name))
+                                copyGithubPath(context, entry.ref)
+                            }, modifier = Modifier.testTag("copy_path_${entry.ref}")) {
+                                Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_path_named, entry.name))
                             }
                         }
                         if (!isGithub) {
@@ -584,11 +583,11 @@ private fun LazyListScope.deviceSection(
     }
 }
 
-/** Salin URL GitHub asli ke clipboard. Tanpa pemendek tautan. */
-private fun copyGithubUrl(context: Context, url: String) {
+/** Salin path berkas/folder di repo ke clipboard, misalnya `docs/2026`. Root disalin sebagai `/`. */
+private fun copyGithubPath(context: Context, path: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("URL GitHub", url))
-    Toast.makeText(context, context.getString(R.string.url_copied), Toast.LENGTH_SHORT).show()
+    clipboard.setPrimaryClip(ClipData.newPlainText("Path GitHub", path.ifEmpty { "/" }))
+    Toast.makeText(context, context.getString(R.string.path_copied), Toast.LENGTH_SHORT).show()
 }
 
 /** Akses semua berkas hanya ada di API 30+. Di bawah itu dianggap tidak ada. */

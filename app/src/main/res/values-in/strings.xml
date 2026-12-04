@@ -32,7 +32,7 @@
     <string name="upload_file">Unggah file</string>
     <string name="upload_folder">Unggah folder</string>
     <string name="upload_zip">Unggah ZIP</string>
-    <string name="copy_folder_url">Salin URL folder ini</string>
+    <string name="copy_folder_path">Salin path folder ini</string>
     <string name="search_folder">Cari di folder ini</string>
     <string name="folder_empty">Folder ini kosong.</string>
     <string name="no_results">Tidak ada hasil.</string>
@@ -41,7 +41,7 @@
     <string name="kind_file">File</string>
     <string name="kind_shortcut">Pintasan</string>
     <string name="kind_unsupported">File tanpa format unduhan</string>
-    <string name="copy_url_named">Salin URL %1$s</string>
+    <string name="copy_path_named">Salin path %1$s</string>
     <string name="download_named">Unduh %1$s</string>
     <string name="delete_named">Hapus %1$s</string>
     <string name="rename_action">Ganti nama</string>
@@ -76,7 +76,7 @@
     <string name="disable_schedule_named">Nonaktifkan jadwal %1$s</string>
     <string name="enable_schedule_named">Aktifkan jadwal %1$s</string>
     <string name="sync_now_named">Sinkron sekarang %1$s</string>
-    <string name="url_copied">URL disalin</string>
+    <string name="path_copied">Path disalin</string>
     <string name="edit_named">Ubah %1$s</string>
     <string name="loading">Memuat…</string>
     <string name="discard_title">Buang perubahan?</string>
