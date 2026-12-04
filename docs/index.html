@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-id="RuneeSync — Sinkron file Drive dan GitHub" data-en="RuneeSync — Sync Drive and GitHub files">RuneeSync — Sinkron file Drive dan GitHub</title>
+  <meta name="description"
+        data-id="Aplikasi Android untuk menjelajah, mengunggah, dan mengunduh file dari Google Drive dan repo GitHub."
+        data-en="Android app to browse, upload, and download files from Google Drive and GitHub repos."
+        content="Aplikasi Android untuk menjelajah, mengunggah, dan mengunduh file dari Google Drive dan repo GitHub.">
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; color: #1f1f1f; background: #fff; }
+    main { max-width: 640px; margin: 0 auto; padding: 48px 24px; line-height: 1.6; }
+    h1 { font-size: 2rem; margin: 0 0 8px; }
+    a { color: #0b57d0; }
+    nav { margin-top: 32px; font-size: .95rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1 data-id="RuneeSync" data-en="RuneeSync">RuneeSync</h1>
+  <p data-id="Jelajahi, unggah, dan unduh file dari Google Drive dan repo GitHub langsung di Android."
+     data-en="Browse, upload, and download files from Google Drive and GitHub repos directly on Android.">Jelajahi, unggah, dan unduh file dari Google Drive dan repo GitHub langsung di Android.</p>
+  <p data-id="Fitur: daftar repo GitHub dengan salin path (misalnya RuneeSync/docs/2026), unduhan ke folder Documents di perangkat, dan auto sync mirror Drive."
+     data-en="Features: GitHub repo listing with copy path (for example RuneeSync/docs/2026), downloads to the Documents folder on the device, and automatic Drive mirror sync.">Fitur: daftar repo GitHub dengan salin path (misalnya RuneeSync/docs/2026), unduhan ke folder Documents di perangkat, dan auto sync mirror Drive.</p>
+  <nav>
+    <a href="privacy/" data-id="Kebijakan privasi" data-en="Privacy policy">Kebijakan privasi</a>
+  </nav>
+</main>
+<script>
+(function () {
+  var en = !/^id/i.test(navigator.language || "");
+  if (!en) return;
+  document.documentElement.lang = "en";
+  document.querySelectorAll("[data-en]").forEach(function (el) {
+    if (el.hasAttribute("content")) el.setAttribute("content", el.dataset.en);
+    else el.textContent = el.dataset.en;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-id="Kebijakan privasi — RuneeSync" data-en="Privacy policy — RuneeSync">Kebijakan privasi — RuneeSync</title>
+  <meta name="description"
+        data-id="Kebijakan privasi aplikasi RuneeSync."
+        data-en="Privacy policy for the RuneeSync app."
+        content="Kebijakan privasi aplikasi RuneeSync.">
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; color: #1f1f1f; background: #fff; }
+    main { max-width: 640px; margin: 0 auto; padding: 48px 24px; line-height: 1.6; }
+    h1 { font-size: 1.75rem; }
+    h2 { font-size: 1.15rem; margin-top: 28px; }
+    a { color: #0b57d0; }
+  </style>
+</head>
+<body>
+<main>
+  <h1 data-id="Kebijakan privasi" data-en="Privacy policy">Kebijakan privasi</h1>
+  <p data-id="Berlaku untuk aplikasi RuneeSync (Android). Terakhir diperbarui: 4 Desember 2026."
+     data-en="Applies to the RuneeSync app (Android). Last updated: 4 December 2026.">Berlaku untuk aplikasi RuneeSync (Android). Terakhir diperbarui: 4 Desember 2026.</p>
+
+  <h2 data-id="Data yang diakses" data-en="Data accessed">Data yang diakses</h2>
+  <p data-id="RuneeSync mengakses file dan daftar repo di akun Google Drive dan GitHub yang Anda hubungkan sendiri, hanya untuk menampilkan, mengunggah, mengunduh, mengganti nama, memindahkan, dan menghapus file atas permintaan Anda."
+     data-en="RuneeSync accesses files and repository lists in the Google Drive and GitHub accounts you connect, only to show, upload, download, rename, move, and delete files when you ask it to.">RuneeSync mengakses file dan daftar repo di akun Google Drive dan GitHub yang Anda hubungkan sendiri, hanya untuk menampilkan, mengunggah, mengunduh, mengganti nama, memindahkan, dan menghapus file atas permintaan Anda.</p>
+
+  <h2 data-id="Token dan penyimpanan" data-en="Tokens and storage">Token dan penyimpanan</h2>
+  <p data-id="Token akses Google Drive dan token GitHub (PAT) disimpan di perangkat Anda. Memutus akun Google Drive di dalam aplikasi juga menghapus token Drive dari perangkat."
+     data-en="Google Drive access tokens and GitHub tokens (PAT) are stored on your device. Disconnecting a Google Drive account in the app also deletes its Drive token from the device.">Token akses Google Drive dan token GitHub (PAT) disimpan di perangkat Anda. Memutus akun Google Drive di dalam aplikasi juga menghapus token Drive dari perangkat.</p>
+
+  <h2 data-id="Berkas di perangkat" data-en="Files on your device">Berkas di perangkat</h2>
+  <p data-id="Unduhan disimpan di folder Documents di penyimpanan perangkat. Izin akses semua file dipakai hanya untuk folder itu."
+     data-en="Downloads are saved to the Documents folder on device storage. The all-files access permission is used only for that folder.">Unduhan disimpan di folder Documents di penyimpanan perangkat. Izin akses semua file dipakai hanya untuk folder itu.</p>
+
+  <h2 data-id="Pihak ketiga" data-en="Third parties">Pihak ketiga</h2>
+  <p data-id="Data dikirim langsung antara perangkat Anda dan Google Drive serta GitHub sesuai kebijakan masing-masing layanan."
+     data-en="Data is sent directly between your device and Google Drive and GitHub, under each service's own policies.">Data dikirim langsung antara perangkat Anda dan Google Drive serta GitHub sesuai kebijakan masing-masing layanan.</p>
+
+  <h2 data-id="Kontak" data-en="Contact">Kontak</h2>
+  <p data-id="Pertanyaan tentang privasi: buka isu di repo RuneeSync di GitHub."
+     data-en="Privacy questions: open an issue in the RuneeSync repo on GitHub.">Pertanyaan tentang privasi: buka isu di repo RuneeSync di GitHub.</p>
+  <p><a href="../" data-id="Kembali ke beranda" data-en="Back to home">Kembali ke beranda</a></p>
+</main>
+<script>
+(function () {
+  var en = !/^id/i.test(navigator.language || "");
+  if (!en) return;
+  document.documentElement.lang = "en";
+  document.querySelectorAll("[data-en]").forEach(function (el) {
+    if (el.hasAttribute("content")) el.setAttribute("content", el.dataset.en);
+    else el.textContent = el.dataset.en;
+  });
+})();
+</script>
+</body>
+</html>
