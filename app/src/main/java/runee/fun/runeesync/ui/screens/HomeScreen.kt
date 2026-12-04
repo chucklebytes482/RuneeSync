@@ -65,6 +65,7 @@ import runee.`fun`.runeesync.ui.MovePicker
 import runee.`fun`.runeesync.ui.RemoteViewModel
 import runee.`fun`.runeesync.ui.components.CompactSearchBar
 import runee.`fun`.runeesync.ui.components.BrandIcons
+import androidx.compose.ui.res.painterResource
 import runee.`fun`.runeesync.ui.theme.providerBrandColors
 import kotlinx.coroutines.launch
 
@@ -129,8 +130,8 @@ internal fun HomeScreen(
                 Tab(selected = pager.currentPage == index,
                     onClick = { scope.launch { pager.animateScrollToPage(index) } },
                     text = { Text(title) },
-                    icon = { Icon(if (index == 0) BrandIcons.GoogleDrive else BrandIcons.GitHub,
-                        contentDescription = title, tint = brand.accent) })
+                    icon = { if (index == 0) Icon(BrandIcons.GoogleDrive, contentDescription = title, tint = brand.accent)
+                        else Icon(painterResource(R.drawable.ic_code_outlined), contentDescription = title, tint = brand.accent) })
             }
         }
         HorizontalPager(pager, modifier = Modifier.weight(1f)) { page ->
@@ -348,7 +349,7 @@ private fun BrowserScreen(
                 modifier = Modifier.weight(1f).padding(vertical = 4.dp))
             if (location.source is Source.Github) {
                 IconButton(onClick = {
-                    copyGithubPath(context, location.ref)
+                    copyGithubPath(context, location.source.repo.name, location.ref)
                 }, modifier = Modifier.testTag("copy_path_current")) {
                     Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_folder_path))
                 }
@@ -406,7 +407,7 @@ private fun BrowserScreen(
                         }
                         if (location.source is Source.Github) {
                             IconButton(onClick = {
-                                copyGithubPath(context, entry.ref)
+                                copyGithubPath(context, location.source.repo.name, entry.ref)
                             }, modifier = Modifier.testTag("copy_path_${entry.ref}")) {
                                 Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_path_named, entry.name))
                             }
@@ -583,10 +584,11 @@ private fun LazyListScope.deviceSection(
     }
 }
 
-/** Salin path berkas/folder di repo ke clipboard, misalnya `docs/2026`. Root disalin sebagai `/`. */
-private fun copyGithubPath(context: Context, path: String) {
+/** Salin path lengkap berkas/folder di repo tanpa username, misalnya `RuneeSync/docs/2026`. Root disalin sebagai nama repo. */
+private fun copyGithubPath(context: Context, repoName: String, path: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Path GitHub", path.ifEmpty { "/" }))
+    val full = listOf(repoName, path).filter { it.isNotEmpty() }.joinToString("/")
+    clipboard.setPrimaryClip(ClipData.newPlainText("Path GitHub", full))
     Toast.makeText(context, context.getString(R.string.path_copied), Toast.LENGTH_SHORT).show()
 }
 
