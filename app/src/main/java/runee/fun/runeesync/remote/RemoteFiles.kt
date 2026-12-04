@@ -12,11 +12,13 @@ import runee.`fun`.runeesync.github.GithubEmptyRepositoryException
 import runee.`fun`.runeesync.github.GithubTreeChange
 import runee.`fun`.runeesync.github.GithubTreeEntry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 
 /** Nama folder induk di root Google Drive untuk hasil auto sync. */
@@ -72,6 +74,12 @@ internal class MirrorStoppedException(message: String) : Exception(message)
 internal class RemoteFiles(private val app: SyncBebasApp) {
     private val github = app.githubApiClient
     private val drive = app.driveApiClient
+
+    /**
+     * Cabang yang baru ditulis: kunci repo/cabang -> (head sebelum tulis, head sesudah tulis).
+     * GitHub bisa membalas ref lama sesaat setelah PATCH ref, jadi pembacaan berikutnya diulang sampai head berubah.
+     */
+    private val pendingHeads = ConcurrentHashMap<String, Pair<String, String>>()
 
     suspend fun list(location: Location): List<RemoteEntry> = when (val source = location.source) {
         is Source.Drive -> driveEntries(app.resolveDriveToken(source.email), location.ref)
@@ -723,9 +731,23 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
         } catch (_: Exception) {
             emptyMap()
         }
+        /** Head cabang. Bila baru ada tulisan dan head masih sama dengan sebelum tulisan, ulangi beberapa kali. */
+        suspend fun readBranchHead(): Pair<String, String> {
+            val key = "${repo.owner}/${repo.name}/${repo.defaultBranch}"
+            val pending = pendingHeads[key]
+            var current = github.getBranchHeadCommit(token, repo.owner, repo.name, repo.defaultBranch)
+            var attempt = 1
+            while (pending != null && current.first == pending.first && attempt < HEAD_RETRY_LIMIT) {
+                delay(HEAD_RETRY_DELAY_MS * attempt)
+                current = github.getBranchHeadCommit(token, repo.owner, repo.name, repo.defaultBranch)
+                attempt++
+            }
+            if (pending != null) pendingHeads.remove(key, pending)
+            return current
+        }
         suspend fun folder(location: Location): GitFolder {
             val (head, root) = try {
-                github.getBranchHeadCommit(token, repo.owner, repo.name, repo.defaultBranch)
+                readBranchHead()
             } catch (_: GithubEmptyRepositoryException) {
                 check(location.folders.isEmpty()) { changed }
                 return GitFolder(null, null, emptyList())
@@ -765,9 +787,13 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
             github.createEmptyBlob(token, repo.owner, repo.name)
         )
 
-        suspend fun commit(snapshot: GitFolder, changes: List<GithubTreeChange>, message: String) =
-            github.createAtomicCommit(token, repo.owner, repo.name, repo.defaultBranch,
-                checkNotNull(snapshot.head), checkNotNull(snapshot.root), changes, message)
+        suspend fun commit(snapshot: GitFolder, changes: List<GithubTreeChange>, message: String): String {
+            val before = checkNotNull(snapshot.head)
+            val after = github.createAtomicCommit(token, repo.owner, repo.name, repo.defaultBranch,
+                before, checkNotNull(snapshot.root), changes, message)
+            pendingHeads["${repo.owner}/${repo.name}/${repo.defaultBranch}"] = before to after
+            return after
+        }
     }
 
     private suspend fun git(source: Source.Github) = Git(app.repository.getGithubPat(source.repo.accountId)
@@ -775,6 +801,8 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
 
     private companion object {
         const val changed = "Isi folder berubah di remote. Muat ulang lalu coba lagi."
+        const val HEAD_RETRY_LIMIT = 5
+        const val HEAD_RETRY_DELAY_MS = 400L
         const val GithubUploadLimit = runee.`fun`.runeesync.github.GithubApiClient.MAX_GITHUB_FILE_BYTES
         fun childPath(parent: String, name: String) = if (parent.isEmpty()) name else "$parent/$name"
         fun downloadName(item: RemoteEntry) = DriveMimeTypes.localFileNameForDriveItem(item.name, item.mime)
