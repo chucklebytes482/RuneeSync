@@ -33,7 +33,3 @@ Jangan melemahkan gate untuk meloloskan build. Jika gate gagal, perbaiki penyeba
 - Commit langsung ke `main`, pesan Indonesia singkat diawali kata kerja.
 - Commit yang tidak dimaksudkan untuk rilis memakai `[skip ci]` di pesan.
 - Jangan memicu rilis (`workflow_dispatch` pada `release.yml` atau push tanpa `[skip ci]`) tanpa persetujuan eksplisit untuk versi tersebut.
-
-## Perbedaan dari standar
-
-- `applicationId` tidak boleh diubah. Namespace kode sumber mengikuti standar: `runee.fun.runeesync`.
