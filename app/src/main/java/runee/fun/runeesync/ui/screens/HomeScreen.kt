@@ -15,6 +15,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
@@ -349,7 +350,7 @@ private fun BrowserScreen(
                 modifier = Modifier.weight(1f).padding(vertical = 4.dp))
             if (location.source is Source.Github) {
                 IconButton(onClick = {
-                    copyGithubPath(context, location.source.repo.name, location.ref)
+                    copyGithubUrl(context, location.source.repo, location.ref, isFolder = true)
                 }, modifier = Modifier.testTag("copy_path_current")) {
                     Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_folder_path))
                 }
@@ -407,7 +408,7 @@ private fun BrowserScreen(
                         }
                         if (location.source is Source.Github) {
                             IconButton(onClick = {
-                                copyGithubPath(context, location.source.repo.name, entry.ref)
+                                copyGithubUrl(context, location.source.repo, entry.ref, entry.isFolder)
                             }, modifier = Modifier.testTag("copy_path_${entry.ref}")) {
                                 Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_path_named, entry.name))
                             }
@@ -584,11 +585,19 @@ private fun LazyListScope.deviceSection(
     }
 }
 
-/** Salin path lengkap berkas/folder di repo tanpa username, misalnya `RuneeSync/docs/2026`. Root disalin sebagai nama repo. */
-private fun copyGithubPath(context: Context, repoName: String, path: String) {
+/**
+ * Salin URL GitHub berkas/folder di cabang default, misalnya `https://github.com/owner/RuneeSync/tree/main/docs/2026`.
+ * Root disalin sebagai URL repo.
+ */
+private fun copyGithubUrl(context: Context, repo: GithubRepoEntity, path: String, isFolder: Boolean) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val full = listOf(repoName, path).filter { it.isNotEmpty() }.joinToString("/")
-    clipboard.setPrimaryClip(ClipData.newPlainText("Path GitHub", full))
+    val encodedPath = path.split('/').filter { it.isNotEmpty() }.joinToString("/") { Uri.encode(it) }
+    val url = when {
+        encodedPath.isEmpty() -> "https://github.com/${repo.owner}/${repo.name}"
+        isFolder -> "https://github.com/${repo.owner}/${repo.name}/tree/${repo.defaultBranch}/$encodedPath"
+        else -> "https://github.com/${repo.owner}/${repo.name}/blob/${repo.defaultBranch}/$encodedPath"
+    }
+    clipboard.setPrimaryClip(ClipData.newPlainText("URL GitHub", url))
     Toast.makeText(context, context.getString(R.string.path_copied), Toast.LENGTH_SHORT).show()
 }
 
