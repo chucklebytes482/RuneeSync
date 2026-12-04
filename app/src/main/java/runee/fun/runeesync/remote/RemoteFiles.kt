@@ -438,7 +438,7 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
             }
             is Source.Github -> with(git(source)) {
                 val snapshot = folder(location)
-                val entries = items.map { item -> item to (snapshot.entries.firstOrNull { it.remote(location.ref) == item } ?: error(changed)) }
+                val entries = items.map { item -> item to (snapshot.entries.firstOrNull { it.sameAs(location.ref, item) } ?: error(changed)) }
                 val changes = entries.map { (item, entry) -> GithubTreeChange(item.ref, null, entry.mode, entry.type) }.toMutableList()
                 val removed = items.map { it.name }.toSet()
                 if (GithubMoves.needsKeep(location.ref, snapshot.entries.map { it.name }.filterNot { it in removed })) {
@@ -458,7 +458,7 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
         }
         with(git(source)) {
             val snapshot = folder(location)
-            val entry = snapshot.entries.firstOrNull { it.remote(location.ref) == item } ?: error(changed)
+            val entry = snapshot.entries.firstOrNull { it.sameAs(location.ref, item) } ?: error(changed)
             requireAvailable(snapshot.entries.map { it.name }, listOf(newName))
             val changes = listOf(
                 GithubTreeChange(item.ref, null, entry.mode, entry.type),
@@ -476,7 +476,7 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
         with(git(source)) {
             val snapshot = folder(location)
             val root = checkNotNull(snapshot.root) { changed }
-            val entries = items.map { item -> item to (snapshot.entries.firstOrNull { it.remote(location.ref) == item } ?: error(changed)) }
+            val entries = items.map { item -> item to (snapshot.entries.firstOrNull { it.sameAs(location.ref, item) } ?: error(changed)) }
             requireAvailable(entriesAt(root, targetRef).map { it.name }, items.map { it.name })
             val changes = mutableListOf<GithubTreeChange>()
             for ((item, entry) in entries) {
@@ -712,6 +712,10 @@ internal class RemoteFiles(private val app: SyncBebasApp) {
             RemoteEntry(entry.name, entry.id, entry.id, kind, entry.mimeType,
                 modifiedMillis = entry.modifiedTimeMillis.takeIf { it > 0L })
         }
+
+    /** Cocok bila jalur dan sha sama. Tidak memakai == karena tanggal (modifiedMillis) hanya ada di daftar. */
+    private fun GithubTreeEntry.sameAs(parent: String, item: RemoteEntry): Boolean =
+        childPath(parent, name) == item.ref && sha == item.revision
 
     private fun GithubTreeEntry.remote(parent: String): RemoteEntry = RemoteEntry(name, childPath(parent, name), sha,
         when {
