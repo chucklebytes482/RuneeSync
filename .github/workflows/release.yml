@@ -1,17 +1,7 @@
 name: Build & Publish Android Release
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'app/**'
-      - 'gradle/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - '.env.example'
-      - '.github/workflows/release.yml'
+  # Tanpa trigger push: rilis hanya setelah pemilik menyetujui (06-otomatisasi.md §1.6).
   workflow_dispatch:
 
 permissions:
