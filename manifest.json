@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "owner": "chucklebytes482",
+  "repo": "RuneeSync",
+  "branch": "main",
+  "sourceSha": "9d92a67bd75b51fc00dd7f865df9908e226801b3",
+  "sourceShortSha": "9d92a67",
+  "previewCommit": "beffc54",
+  "synced": false,
+  "packageName": "runee.fun.runeesync",
+  "gateRunId": "50461421617",
+  "builtAt": "2026-12-19T07:49:35Z",
+  "entry": "index.html"
+}
