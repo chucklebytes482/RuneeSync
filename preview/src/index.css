@@ -1,0 +1,74 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --studio-bg: #f8f7f4;
+    --studio-surface: #ffffff;
+    --studio-surface-muted: #f2f0eb;
+    --studio-border: #e2dfd7;
+    --studio-text: #1c1b17;
+    --studio-text-muted: #5e5b53;
+    --studio-accent: #1a73e8;
+    --studio-accent-contrast: #ffffff;
+  }
+
+  .dark {
+    --studio-bg: #111110;
+    --studio-surface: #1a1a18;
+    --studio-surface-muted: #242421;
+    --studio-border: #2f2f2b;
+    --studio-text: #edebe6;
+    --studio-text-muted: #a8a49a;
+    --studio-accent: #8ab4f8;
+    --studio-accent-contrast: #062e6f;
+  }
+
+  body {
+    background-color: var(--studio-bg);
+    color: var(--studio-text);
+    font-family: "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars for studio panels */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(120, 116, 106, 0.28);
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 116, 106, 0.48);
+}
+
+/* Hide scrollbars cleanly where swipe/scroll should look natural */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+

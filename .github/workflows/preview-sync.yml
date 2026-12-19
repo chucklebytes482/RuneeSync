@@ -1,0 +1,195 @@
+name: Preview Sync
+
+# Membangun bundel statis preview/ dan menerbitkannya ke cabang orphan preview-dist
+# otomatis setiap kali Quality Gate terakhir pada cabang main berstatus success.
+# Standar: plan stddev/05-ui.md §11 & stddev/02-otomatisasi.md §7.
+on:
+  workflow_run:
+    workflows: ["Quality Gate"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: preview-sync-${{ github.repository }}
+  cancel-in-progress: true
+
+jobs:
+  sync-preview-bundle:
+    name: Build & publish preview-dist
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    steps:
+      - name: Verifikasi gate terakhir pada HEAD main sudah hijau
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os, sys, urllib.request
+
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          event_name = os.environ["EVENT_NAME"]
+          run_sha = os.environ.get("RUN_SHA", "").strip()
+          run_id = os.environ.get("RUN_ID", "").strip()
+
+          def api_get(path):
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}{path}",
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "User-Agent": "preview-sync-workflow",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          branch_info = api_get("/branches/main")
+          main_sha = branch_info["commit"]["sha"]
+
+          if event_name == "workflow_run":
+              if run_sha != main_sha:
+                  print(f"Lewati: gate run {run_id} ({run_sha[:8]}) bukan HEAD main terbaru ({main_sha[:8]}).")
+                  with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                      f.write("should_publish=false\n")
+                  sys.exit(0)
+              target_sha = run_sha
+              gate_run_id = run_id
+          else:
+              runs = api_get("/actions/workflows/quality-gate.yml/runs?branch=main&per_page=10").get("workflow_runs", [])
+              matched = [r for r in runs if r.get("head_sha") == main_sha and r.get("status") == "completed"]
+              if not matched or matched[0].get("conclusion") != "success":
+                  print(f"::error::Quality Gate terakhir untuk HEAD main ({main_sha[:8]}) belum hijau.", file=sys.stderr)
+                  sys.exit(1)
+              target_sha = main_sha
+              gate_run_id = str(matched[0].get("id", ""))
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write("should_publish=true\n")
+              f.write(f"target_sha={target_sha}\n")
+              f.write(f"gate_run_id={gate_run_id}\n")
+          print(f"Siap sinkron preview untuk HEAD main {target_sha[:8]} (gate run {gate_run_id}).")
+          PYEOF
+
+      - name: Checkout kode sumber terverifikasi
+        if: steps.verify.outputs.should_publish == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.verify.outputs.target_sha }}
+          fetch-depth: 1
+
+      - name: Cek keberadaan folder preview/
+        id: check_preview
+        if: steps.verify.outputs.should_publish == 'true'
+        run: |
+          if [ -f preview/package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Folder preview/ tidak ditemukan; tidak ada bundel yang diterbitkan."
+          fi
+
+      - name: Siapkan Node.js
+        if: steps.verify.outputs.should_publish == 'true' && steps.check_preview.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Pasang dependensi & bangun bundel statis preview
+        if: steps.verify.outputs.should_publish == 'true' && steps.check_preview.outputs.exists == 'true'
+        working-directory: preview
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+          npm run lint
+          npx vite build --base=./
+
+      - name: Tulis manifest.json bundel preview
+        if: steps.verify.outputs.should_publish == 'true' && steps.check_preview.outputs.exists == 'true'
+        env:
+          REPO_FULL: ${{ github.repository }}
+          SOURCE_SHA: ${{ steps.verify.outputs.target_sha }}
+          GATE_RUN_ID: ${{ steps.verify.outputs.gate_run_id }}
+        run: |
+          python3 - <<'PYEOF'
+          import datetime, json, os, re
+          from pathlib import Path
+
+          owner, repo = os.environ["REPO_FULL"].split("/", 1)
+          source_sha = os.environ["SOURCE_SHA"]
+          short_sha = source_sha[:7]
+          gate_run_id = os.environ.get("GATE_RUN_ID", "")
+
+          preview_commit = ""
+          package_name = ""
+          data_dir = Path("preview/src/data")
+          if data_dir.is_dir():
+              for p in sorted(data_dir.glob("*.ts")):
+                  txt = p.read_text(encoding="utf-8", errors="ignore")
+                  if not preview_commit:
+                      m = re.search(r"\bcommit\s*:\s*['\"]([0-9a-fA-F]{7,40})['\"]", txt)
+                      if m:
+                          preview_commit = m.group(1)
+                  if not package_name:
+                      m = re.search(r"\bpackageName\s*:\s*['\"]([^'\"]+)['\"]", txt)
+                      if m:
+                          package_name = m.group(1)
+
+          synced = bool(preview_commit) and (
+              source_sha.lower().startswith(preview_commit.lower())
+              or preview_commit.lower().startswith(short_sha.lower())
+          )
+          manifest = {
+              "schemaVersion": 1,
+              "owner": owner,
+              "repo": repo,
+              "branch": "main",
+              "sourceSha": source_sha,
+              "sourceShortSha": short_sha,
+              "previewCommit": preview_commit or short_sha,
+              "synced": synced,
+              "packageName": package_name,
+              "gateRunId": gate_run_id,
+              "builtAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "entry": "index.html",
+          }
+          out_path = Path("preview/dist/manifest.json")
+          out_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(manifest, indent=2))
+          PYEOF
+
+      - name: Terbitkan ke cabang orphan preview-dist
+        if: steps.verify.outputs.should_publish == 'true' && steps.check_preview.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_FULL: ${{ github.repository }}
+          SOURCE_SHA: ${{ steps.verify.outputs.target_sha }}
+        run: |
+          SHORT_SHA="${SOURCE_SHA:0:7}"
+          WORK_DIR="$(mktemp -d)"
+          cp -R preview/dist/. "$WORK_DIR/"
+          AUTH_B64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -C "$WORK_DIR" init -b preview-dist
+          git -C "$WORK_DIR" config user.name "runee.fun"
+          git -C "$WORK_DIR" config user.email "actions@users.noreply.github.com"
+          git -C "$WORK_DIR" add -A
+          git -C "$WORK_DIR" commit -m "Sync preview bundle @ ${SHORT_SHA}"
+          git -C "$WORK_DIR" -c http.extraheader="Authorization: Basic ${AUTH_B64}" \
+            push --force "https://github.com/${REPO_FULL}.git" HEAD:refs/heads/preview-dist
+          rm -rf "$WORK_DIR"
